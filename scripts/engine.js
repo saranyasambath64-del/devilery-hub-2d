@@ -33,6 +33,7 @@ export class GameEngine {
     this.isPaused = false;
     this.lastTimestamp = 0;
     this.elapsedTime = 0;
+    this.maxMistakes = 5;
 
     this.player = new Player(480, 375);
     this.zones = [];
@@ -215,9 +216,9 @@ export class GameEngine {
       this.loadLevel(this.levelManager.levelIndex + 1);
       const nextLevel = this.levelManager.getCurrentLevel();
       this.ui.showOverlay(
-        'Level Complete!',
-        `Great job! Ready for ${nextLevel.name}? ${nextLevel.description}`,
-        'Start Level 2',
+        'Level 1 Complete!',
+        `Score: ${this.scoreManager.score} • Mistakes: ${this.scoreManager.incorrectAssignments}. Ready for ${nextLevel.name}?`,
+        'Continue to Level 2',
         false
       );
     } else {
@@ -288,6 +289,17 @@ export class GameEngine {
             this.scoreManager.recordIncorrect();
             this.audio.playExpired();
             this._spawnParticles(clickX, clickY, '#ef4444', 10);
+
+            if (this.scoreManager.incorrectAssignments >= this.maxMistakes) {
+              this.isRunning = false;
+              this._updateHud();
+              this.ui.showOverlay(
+                'Too Many Mistakes!',
+                `You made ${this.scoreManager.incorrectAssignments} incorrect route assignments. Final score: ${this.scoreManager.score}.`,
+                'Try Again',
+                true
+              );
+            }
           }
           return;
         }
