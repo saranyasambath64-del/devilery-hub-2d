@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery Hub — 2D Logistics Simulation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud-bar">
+      <div class="hud-brand">
+        <span class="brand-icon">📦</span>
+        <h1>Delivery Hub</h1>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">Level</span>
+          <span id="hud-level" class="stat-value">1 / 2</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Score</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Delivered</span>
+          <span id="hud-delivered" class="stat-value">0 / 6</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Cargo</span>
+          <span id="hud-cargo" class="stat-value">Empty</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Time</span>
+          <span id="hud-time" class="stat-value">60s</span>
+        </div>
+      </div>
+      <div class="hud-controls">
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause Game">⏸️</button>
+      </div>
+    </header>
+
+    <main class="canvas-wrapper">
+      <canvas id="game-canvas" width="960" height="600"></canvas>
+
+      <!-- Start / Level / Game Over Overlay -->
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlay-title">Delivery Hub</h2>
+          <p id="overlay-subtitle">
+            Pick up packages from the central Hub and deliver them to matching colored zones before time runs out!
+          </p>
+          <div id="overlay-details" class="overlay-details">
+            <div class="control-hint"><span>Move:</span> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrow Keys</kbd></div>
+            <div class="control-hint"><span>Pickup / Dropoff:</span> Automatic on contact (or <kbd>Space</kbd>)</div>
+            <div class="control-hint"><span>Pause:</span> <kbd>P</kbd> or <kbd>Esc</kbd></div>
+          </div>
+          <div class="overlay-actions">
+            <button id="btn-start" class="primary-btn">Start Level 1</button>
+            <button id="btn-restart" class="secondary-btn hidden">Restart</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span>Level 1: Suburban Hub</span>
+      <span>•</span>
+      <span>Level 2: Downtown Rush</span>
+      <span>•</span>
+      <span>HTML5 Canvas 2D Simulation</span>
+    </footer>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
