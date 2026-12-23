@@ -143,7 +143,7 @@ export class GameEngine {
     }
 
     // Packages, Conveyor & Routes
-    this.packageManager.update(dt, level, this.zones);
+    this.packageManager.update(dt, level, this.zones, this.scoreManager.delivered);
     this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
     CollisionSystem.resolvePackageOverlap(this.packageManager.packages, level.hub);
     this.routeManager.update(dt);

@@ -13,11 +13,15 @@ export class PackageManager {
     this.spawnTimer = initialDelay;
   }
 
-  update(dt, level, zones, onExpire) {
+  update(dt, level, zones, deliveredCount = 0, onExpire = null) {
+    // Gradually increase spawn pace as player completes deliveries
+    const progressRatio = Math.min(1, deliveredCount / level.targetDeliveries);
+    const dynamicInterval = level.spawnInterval * (1 - progressRatio * 0.25);
+
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.packages.length < level.maxPackagesAtHub) {
       this.spawnPackage(level, zones);
-      this.spawnTimer = level.spawnInterval;
+      this.spawnTimer = dynamicInterval;
     }
 
     for (let i = this.packages.length - 1; i >= 0; i--) {
