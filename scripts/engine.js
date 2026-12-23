@@ -11,6 +11,7 @@ import { ScoreManager } from './scoreManager.js';
 import { TimerManager } from './timerManager.js';
 import { LevelManager } from './levelManager.js';
 import { TutorialManager } from './tutorialManager.js';
+import { HazardManager } from './hazardManager.js';
 
 export class GameEngine {
   constructor(canvas, ui) {
@@ -28,6 +29,7 @@ export class GameEngine {
     this.timerManager = new TimerManager();
     this.levelManager = new LevelManager();
     this.tutorialManager = new TutorialManager();
+    this.hazardManager = new HazardManager();
 
     this.isRunning = false;
     this.isPaused = false;
@@ -74,6 +76,7 @@ export class GameEngine {
     this.routeManager.setZones(this.zones);
     this.player.reset(level.playerStart.x, level.playerStart.y);
     this.tutorialManager.reset(index);
+    this.hazardManager.reset(level.id);
 
     this._updateHud();
   }
@@ -143,9 +146,12 @@ export class GameEngine {
       return;
     }
 
-    // Packages, Conveyor & Routes
+    // Packages, Conveyor, Hazards & Routes
+    this.hazardManager.update(dt, this.zones);
     this.packageManager.update(dt, level, this.zones, this.scoreManager.delivered);
-    this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
+    if (!this.hazardManager.isConveyorJammed()) {
+      this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
+    }
     CollisionSystem.resolvePackageOverlap(this.packageManager.packages, level.hub);
     this.routeManager.update(dt);
 
@@ -268,6 +274,11 @@ export class GameEngine {
 
         if (insideZone && selectedPkg) {
           this.controls.mouseTarget = null;
+          if (this.hazardManager.isZoneBlocked(zone.id)) {
+            this.audio.playExpired();
+            this._spawnParticles(clickX, clickY, '#f59e0b', 10);
+            return;
+          }
           const result = this.routeManager.validateAndAssign(selectedPkg, zone);
           if (result.valid) {
             // Valid assignment
@@ -325,6 +336,7 @@ export class GameEngine {
       selectedPackageId: this.selectedPackageId,
       confirmation: this.routeManager.confirmation,
       tutorialBanner: this.isRunning ? this.tutorialManager.getBanner() : null,
+      hazard: this.isRunning ? this.hazardManager.getState() : null,
     };
   }
 

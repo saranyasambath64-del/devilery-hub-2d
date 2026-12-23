@@ -30,6 +30,9 @@ export class Renderer {
     if (state.tutorialBanner) {
       this._drawTutorialBanner(ctx, state.tutorialBanner);
     }
+    if (state.hazard) {
+      this._drawHazardOverlay(ctx, state.hazard, state.zones, state.hub, time);
+    }
   }
 
   _drawWarehouseFloor(ctx) {
@@ -221,6 +224,59 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(confirmation.text, this.width / 2, 30);
+    ctx.restore();
+  }
+
+  _drawHazardOverlay(ctx, hazard, zones, hub, time) {
+    ctx.save();
+    const isWarning = hazard.phase === 'WARNING';
+    const color = isWarning ? '#f59e0b' : '#ef4444';
+    const pulse = 0.5 + 0.5 * Math.sin(time * 8);
+
+    // Highlight affected zone or hub
+    if (hazard.type === 'CONVEYOR_JAM' && hub) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.4 + pulse * 0.5;
+      ctx.beginPath();
+      ctx.roundRect(hub.x - 4, hub.y - 4, hub.width + 8, hub.height + 8, 14);
+      ctx.stroke();
+    } else if (hazard.type === 'BLOCKED_STATION' && hazard.blockedZoneId) {
+      const zone = zones.find((z) => z.id === hazard.blockedZoneId);
+      if (zone) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.4 + pulse * 0.5;
+        ctx.beginPath();
+        ctx.roundRect(zone.x - 3, zone.y - 3, zone.width + 6, zone.height + 6, 12);
+        ctx.stroke();
+      }
+    }
+
+    // Warning / Active status pill
+    ctx.globalAlpha = 1;
+    const text =
+      hazard.type === 'CONVEYOR_JAM'
+        ? isWarning
+          ? '⚠ CONVEYOR JAM IMMINENT'
+          : '⛔ CONVEYOR PAUSED (MANUAL SORTING)'
+        : isWarning
+        ? '⚠ STATION MAINTENANCE IMMINENT'
+        : '⛔ STATION TEMPORARILY BLOCKED';
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(this.width / 2 - 170, 54, 340, 28, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, this.width / 2, 68);
     ctx.restore();
   }
 
