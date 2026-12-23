@@ -139,9 +139,10 @@ export class GameEngine {
       return;
     }
 
-    // Packages & Conveyor
+    // Packages, Conveyor & Routes
     this.packageManager.update(dt, level, this.zones);
     this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
+    this.routeManager.update(dt);
 
     // Moving obstacles
     for (const obs of this.obstacles) {
@@ -263,7 +264,8 @@ export class GameEngine {
 
         if (insideZone && selectedPkg) {
           this.controls.mouseTarget = null;
-          if (selectedPkg.zoneId === zone.id) {
+          const result = this.routeManager.validateAndAssign(selectedPkg, zone);
+          if (result.valid) {
             // Valid assignment
             const idx = this.packageManager.packages.indexOf(selectedPkg);
             if (idx !== -1) this.packageManager.packages.splice(idx, 1);
@@ -302,6 +304,7 @@ export class GameEngine {
       time: this.elapsedTime,
       mouseTarget: this.controls.mouseTarget,
       selectedPackageId: this.selectedPackageId,
+      confirmation: this.routeManager.confirmation,
     };
   }
 

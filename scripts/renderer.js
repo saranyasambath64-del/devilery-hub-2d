@@ -24,6 +24,9 @@ export class Renderer {
     }
     this._drawPlayer(ctx, state.player);
     this._drawParticles(ctx, state.particles);
+    if (state.confirmation) {
+      this._drawConfirmation(ctx, state.confirmation);
+    }
   }
 
   _drawWarehouseFloor(ctx) {
@@ -183,6 +186,26 @@ export class Renderer {
 
   _drawPlayer(ctx, player) {
     Sprites.drawPlayerVan(ctx, player);
+  }
+
+  _drawConfirmation(ctx, confirmation) {
+    ctx.save();
+    const alpha = Math.min(1, confirmation.ttl / 0.5);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.strokeStyle = confirmation.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(this.width / 2 - 150, 14, 300, 32, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(confirmation.text, this.width / 2, 30);
+    ctx.restore();
   }
 
   _drawParticles(ctx, particles) {

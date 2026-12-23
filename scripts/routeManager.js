@@ -1,10 +1,51 @@
 export class RouteManager {
   constructor() {
     this.zones = [];
+    this.routes = new Map();
+    this.confirmation = null;
   }
 
   setZones(zones) {
     this.zones = zones;
+    this.routes.clear();
+    zones.forEach((zone, idx) => {
+      this.routes.set(zone.id, {
+        routeId: `ROUTE-${zone.label}`,
+        zoneId: zone.id,
+        destination: zone.name,
+        truckBay: `BAY ${idx + 1}`,
+        color: zone.color,
+        dispatchedCount: 0,
+      });
+    });
+    this.confirmation = null;
+  }
+
+  validateAndAssign(pkg, zone) {
+    if (!pkg || !zone || pkg.zoneId !== zone.id) {
+      return { valid: false, route: null };
+    }
+
+    const route = this.routes.get(zone.id);
+    pkg.status = 'DELIVERED';
+    if (route) {
+      route.dispatchedCount += 1;
+      this.confirmation = {
+        text: `✓ ${pkg.id} → ${route.truckBay} (${route.destination})`,
+        color: route.color,
+        ttl: 2.2,
+      };
+    }
+    return { valid: true, route };
+  }
+
+  update(dt) {
+    if (this.confirmation) {
+      this.confirmation.ttl -= dt;
+      if (this.confirmation.ttl <= 0) {
+        this.confirmation = null;
+      }
+    }
   }
 
   handleDropoffs(player, onDropoff) {
@@ -20,9 +61,11 @@ export class RouteManager {
       if (!insideZone) continue;
 
       for (let i = player.cargo.length - 1; i >= 0; i--) {
-        if (player.cargo[i].zoneId === zone.id) {
+        const pkg = player.cargo[i];
+        const result = this.validateAndAssign(pkg, zone);
+        if (result.valid) {
           player.cargo.splice(i, 1);
-          if (onDropoff) onDropoff(zone);
+          if (onDropoff) onDropoff(zone, result.route);
         }
       }
     }
