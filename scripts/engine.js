@@ -142,6 +142,7 @@ export class GameEngine {
     // Packages, Conveyor & Routes
     this.packageManager.update(dt, level, this.zones);
     this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
+    CollisionSystem.resolvePackageOverlap(this.packageManager.packages, level.hub);
     this.routeManager.update(dt);
 
     // Moving obstacles
@@ -241,7 +242,7 @@ export class GameEngine {
 
     // 1. Check if clicking a package to select it
     for (const pkg of this.packageManager.packages) {
-      if (Math.hypot(clickX - pkg.x, clickY - pkg.y) <= pkg.radius + 8) {
+      if (CollisionSystem.pointInCircle(clickX, clickY, pkg.x, pkg.y, pkg.radius + 8)) {
         this.selectedPackageId = pkg.id;
         this.controls.mouseTarget = null;
         this.audio.playPickup();
@@ -256,11 +257,7 @@ export class GameEngine {
       );
 
       for (const zone of this.zones) {
-        const insideZone =
-          clickX >= zone.x &&
-          clickX <= zone.x + zone.width &&
-          clickY >= zone.y &&
-          clickY <= zone.y + zone.height;
+        const insideZone = CollisionSystem.pointInRect(clickX, clickY, zone);
 
         if (insideZone && selectedPkg) {
           this.controls.mouseTarget = null;
