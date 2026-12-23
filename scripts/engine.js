@@ -1,8 +1,15 @@
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from './constants.js';
-import { LEVELS } from './levels.js';
-import { Player, Package, DeliveryZone, Obstacle, Particle } from './entities.js';
+import { Player, Particle } from './entities.js';
 import { Renderer } from './renderer.js';
 import { AudioManager } from './audioManager.js';
+import { PlayerControls } from './playerControls.js';
+import { PackageManager } from './packageManager.js';
+import { ConveyorSystem } from './conveyorSystem.js';
+import { RouteManager } from './routeManager.js';
+import { CollisionSystem } from './collisionSystem.js';
+import { ScoreManager } from './scoreManager.js';
+import { TimerManager } from './timerManager.js';
+import { LevelManager } from './levelManager.js';
 
 export class GameEngine {
   constructor(canvas, ui) {
@@ -12,61 +19,43 @@ export class GameEngine {
 
     this.renderer = new Renderer(this.ctx, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.audio = new AudioManager();
-
-    this.levelIndex = 0;
-    this.score = 0;
-    this.delivered = 0;
-    this.timeLeft = 0;
-    this.spawnTimer = 0;
-    this.packageSeq = 1;
+    this.controls = new PlayerControls();
+    this.packageManager = new PackageManager(this.audio);
+    this.conveyorSystem = new ConveyorSystem();
+    this.routeManager = new RouteManager();
+    this.scoreManager = new ScoreManager();
+    this.timerManager = new TimerManager();
+    this.levelManager = new LevelManager();
 
     this.isRunning = false;
     this.isPaused = false;
     this.lastTimestamp = 0;
 
-    this.keys = new Set();
     this.player = new Player(480, 375);
     this.zones = [];
     this.obstacles = [];
-    this.packages = [];
     this.particles = [];
 
-    this._bindEvents();
+    this.controls.onPause(() => {
+      if (this.isRunning) this.togglePause();
+    });
+
     this.loadLevel(0);
     this.renderer.render(this._getRenderState());
   }
 
-  _bindEvents() {
-    window.addEventListener('keydown', (e) => {
-      const key = e.key.toLowerCase();
-      this.keys.add(key);
-
-      if (key === 'p' || key === 'escape') {
-        if (this.isRunning) this.togglePause();
-      }
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
-        e.preventDefault();
-      }
-    });
-
-    window.addEventListener('keyup', (e) => {
-      this.keys.delete(e.key.toLowerCase());
-    });
-  }
-
   loadLevel(index) {
-    this.levelIndex = index;
-    const level = LEVELS[this.levelIndex];
-
-    this.delivered = 0;
-    this.timeLeft = level.duration;
-    this.spawnTimer = 0.6;
-    this.packages = [];
+    const { level, zones, obstacles } = this.levelManager.loadLevel(index);
+    this.zones = zones;
+    this.obstacles = obstacles;
     this.particles = [];
 
+    this.scoreManager.resetLevel();
+    this.timerManager.reset(level.duration);
+    this.packageManager.reset(0.6);
+    this.conveyorSystem.reset(level.hub);
+    this.routeManager.setZones(this.zones);
     this.player.reset(level.playerStart.x, level.playerStart.y);
-    this.zones = level.zones.map((z) => new DeliveryZone(z));
-    this.obstacles = level.obstacles.map((o) => new Obstacle(o));
 
     this._updateHud();
   }
@@ -80,7 +69,7 @@ export class GameEngine {
   }
 
   restartGame() {
-    this.score = 0;
+    this.scoreManager.resetAll();
     this.loadLevel(0);
     this.start();
   }
@@ -116,52 +105,49 @@ export class GameEngine {
   }
 
   _update(dt) {
-    const level = LEVELS[this.levelIndex];
+    const level = this.levelManager.getCurrentLevel();
 
-    // Countdown timer
-    this.timeLeft -= dt;
-    if (this.timeLeft <= 0) {
-      this.timeLeft = 0;
+    // Timer
+    if (this.timerManager.update(dt)) {
       this.isRunning = false;
       this._updateHud();
       this.ui.showOverlay(
         'Time Up!',
-        `You delivered ${this.delivered} / ${level.targetDeliveries} packages with a score of ${this.score}.`,
+        `You delivered ${this.scoreManager.delivered} / ${level.targetDeliveries} packages with a score of ${this.scoreManager.score}.`,
         'Try Again',
         true
       );
       return;
     }
 
-    // Spawn packages at hub
-    this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && this.packages.length < level.maxPackagesAtHub) {
-      this._spawnPackage(level);
-      this.spawnTimer = level.spawnInterval;
-    }
+    // Packages & Conveyor
+    this.packageManager.update(dt, level, this.zones);
+    this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
 
-    // Update moving obstacles
+    // Moving obstacles
     for (const obs of this.obstacles) {
       obs.update(dt);
     }
 
-    // Update player movement
+    // Player movement & collision
     this._updatePlayer(dt);
 
-    // Update packages TTL
-    for (let i = this.packages.length - 1; i >= 0; i--) {
-      this.packages[i].ttl -= dt;
-      if (this.packages[i].ttl <= 0) {
-        this.packages.splice(i, 1);
-        this.audio.playExpired();
+    // Pickups & Dropoffs
+    this.packageManager.handlePickups(this.player, (pkg) => {
+      this._spawnParticles(pkg.x, pkg.y, pkg.color, 6);
+    });
+
+    this.routeManager.handleDropoffs(this.player, (zone) => {
+      this.scoreManager.recordDelivery(100);
+      this.audio.playDropoff();
+      this._spawnParticles(this.player.x, this.player.y, zone.color, 12);
+
+      if (this.scoreManager.delivered >= level.targetDeliveries) {
+        this._onLevelComplete();
       }
-    }
+    });
 
-    // Check pickups & dropoffs
-    this._handlePickups();
-    this._handleDropoffs(level);
-
-    // Update particles
+    // Particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       this.particles[i].update(dt);
       if (this.particles[i].life <= 0) {
@@ -173,114 +159,25 @@ export class GameEngine {
   }
 
   _updatePlayer(dt) {
-    let dx = 0;
-    let dy = 0;
-
-    if (this.keys.has('w') || this.keys.has('arrowup')) dy -= 1;
-    if (this.keys.has('s') || this.keys.has('arrowdown')) dy += 1;
-    if (this.keys.has('a') || this.keys.has('arrowleft')) dx -= 1;
-    if (this.keys.has('d') || this.keys.has('arrowright')) dx += 1;
+    const { dx, dy } = this.controls.getMovementVector();
 
     if (dx !== 0 || dy !== 0) {
-      const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
       this.player.angle = Math.atan2(dy, dx);
     }
 
     const prevX = this.player.x;
     const prevY = this.player.y;
 
-    // Move X and check collisions
     this.player.x += dx * this.player.speed * dt;
     this.player.x = Math.max(20, Math.min(CANVAS_WIDTH - 20, this.player.x));
-    if (this._collidesWithObstacles()) {
+    if (CollisionSystem.collidesWithObstacles(this.player, this.obstacles)) {
       this.player.x = prevX;
     }
 
-    // Move Y and check collisions
     this.player.y += dy * this.player.speed * dt;
     this.player.y = Math.max(20, Math.min(CANVAS_HEIGHT - 20, this.player.y));
-    if (this._collidesWithObstacles()) {
+    if (CollisionSystem.collidesWithObstacles(this.player, this.obstacles)) {
       this.player.y = prevY;
-    }
-  }
-
-  _collidesWithObstacles() {
-    const b = this.player.getBounds();
-    for (const obs of this.obstacles) {
-      if (
-        b.right > obs.x &&
-        b.left < obs.x + obs.width &&
-        b.bottom > obs.y &&
-        b.top < obs.y + obs.height
-      ) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  _spawnPackage(level) {
-    const zone = this.zones[Math.floor(Math.random() * this.zones.length)];
-    const pad = 20;
-    const x = level.hub.x + pad + Math.random() * (level.hub.width - pad * 2);
-    const y = level.hub.y + pad + Math.random() * (level.hub.height - pad * 2);
-
-    this.packages.push(
-      new Package({
-        id: this.packageSeq++,
-        x,
-        y,
-        zoneId: zone.id,
-        color: zone.color,
-        label: zone.label,
-        ttl: level.packageTtl,
-      })
-    );
-  }
-
-  _handlePickups() {
-    if (this.player.cargo.length >= this.player.maxCargo) return;
-
-    for (let i = this.packages.length - 1; i >= 0; i--) {
-      const pkg = this.packages[i];
-      const dist = Math.hypot(this.player.x - pkg.x, this.player.y - pkg.y);
-      if (dist < 28 && this.player.cargo.length < this.player.maxCargo) {
-        this.player.cargo.push(pkg);
-        this.packages.splice(i, 1);
-        this.audio.playPickup();
-        this._spawnParticles(pkg.x, pkg.y, pkg.color, 6);
-      }
-    }
-  }
-
-  _handleDropoffs(level) {
-    if (this.player.cargo.length === 0) return;
-
-    for (const zone of this.zones) {
-      const insideZone =
-        this.player.x >= zone.x &&
-        this.player.x <= zone.x + zone.width &&
-        this.player.y >= zone.y &&
-        this.player.y <= zone.y + zone.height;
-
-      if (!insideZone) continue;
-
-      for (let i = this.player.cargo.length - 1; i >= 0; i--) {
-        if (this.player.cargo[i].zoneId === zone.id) {
-          this.player.cargo.splice(i, 1);
-          this.delivered += 1;
-          this.score += 100;
-          this.audio.playDropoff();
-          this._spawnParticles(this.player.x, this.player.y, zone.color, 12);
-
-          if (this.delivered >= level.targetDeliveries) {
-            this._onLevelComplete();
-            return;
-          }
-        }
-      }
     }
   }
 
@@ -288,9 +185,9 @@ export class GameEngine {
     this.isRunning = false;
     this.audio.playLevelComplete();
 
-    if (this.levelIndex + 1 < LEVELS.length) {
-      const nextLevel = LEVELS[this.levelIndex + 1];
-      this.loadLevel(this.levelIndex + 1);
+    if (this.levelManager.hasNextLevel()) {
+      this.loadLevel(this.levelManager.levelIndex + 1);
+      const nextLevel = this.levelManager.getCurrentLevel();
       this.ui.showOverlay(
         'Level Complete!',
         `Great job! Ready for ${nextLevel.name}? ${nextLevel.description}`,
@@ -300,7 +197,7 @@ export class GameEngine {
     } else {
       this.ui.showOverlay(
         'All Levels Complete!',
-        `You mastered Delivery Hub with a final score of ${this.score}!`,
+        `You mastered Delivery Hub with a final score of ${this.scoreManager.score}!`,
         'Play Again',
         true
       );
@@ -315,26 +212,26 @@ export class GameEngine {
 
   _getRenderState() {
     return {
-      hub: LEVELS[this.levelIndex].hub,
+      hub: this.levelManager.getCurrentLevel().hub,
       zones: this.zones,
       obstacles: this.obstacles,
-      packages: this.packages,
+      packages: this.packageManager.packages,
       player: this.player,
       particles: this.particles,
     };
   }
 
   _updateHud() {
-    const level = LEVELS[this.levelIndex];
+    const level = this.levelManager.getCurrentLevel();
     this.ui.updateHud({
-      level: `${this.levelIndex + 1} / ${LEVELS.length}`,
-      score: this.score,
-      delivered: `${this.delivered} / ${level.targetDeliveries}`,
+      level: `${this.levelManager.levelIndex + 1} / ${this.levelManager.getTotalLevels()}`,
+      score: this.scoreManager.score,
+      delivered: `${this.scoreManager.delivered} / ${level.targetDeliveries}`,
       cargo:
         this.player.cargo.length === 0
           ? 'Empty'
           : this.player.cargo.map((c) => c.label).join(', '),
-      time: `${Math.ceil(this.timeLeft)}s`,
+      time: `${this.timerManager.getRemainingSeconds()}s`,
     });
   }
 }
