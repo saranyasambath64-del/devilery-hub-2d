@@ -36,15 +36,31 @@ export class PackageManager {
     const x = level.hub.x + pad + Math.random() * (level.hub.width - pad * 2);
     const y = level.hub.y + pad + Math.random() * (level.hub.height - pad * 2);
 
+    const roll = Math.random();
+    let priority = 'STANDARD';
+    let ttlMultiplier = 1.0;
+    if (roll < 0.2) {
+      priority = 'URGENT';
+      ttlMultiplier = 0.7;
+    } else if (roll < 0.5) {
+      priority = 'EXPRESS';
+      ttlMultiplier = 0.85;
+    }
+
+    const formattedId = `PKG-${String(this.packageSeq++).padStart(3, '0')}`;
+
     this.packages.push(
       new Package({
-        id: this.packageSeq++,
+        id: formattedId,
         x,
         y,
         zoneId: zone.id,
+        destination: zone.name,
         color: zone.color,
         label: zone.label,
-        ttl: level.packageTtl,
+        priority,
+        route: `HUB → ${zone.label}`,
+        ttl: level.packageTtl * ttlMultiplier,
       })
     );
   }

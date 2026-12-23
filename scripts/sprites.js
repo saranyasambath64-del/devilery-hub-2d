@@ -209,6 +209,14 @@ export const Sprites = {
     ctx.textBaseline = 'middle';
     ctx.fillText(pkg.label, pkg.x, pkg.y + 0.5);
 
+    // Priority indicator dot (red for URGENT, amber for EXPRESS)
+    if (pkg.priority === 'URGENT' || pkg.priority === 'EXPRESS') {
+      ctx.fillStyle = pkg.priority === 'URGENT' ? '#ef4444' : '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(pkg.x + half - 2, pkg.y - half + 2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Urgency ring
     const ratio = Math.max(0, pkg.ttl / pkg.maxTtl);
     ctx.strokeStyle = ratio < 0.3 ? '#ef4444' : '#f8fafc';

@@ -32,14 +32,17 @@ export class Player {
 }
 
 export class Package {
-  constructor({ id, x, y, zoneId, color, label, ttl }) {
+  constructor({ id, x, y, zoneId, destination, color, label, priority, route, ttl }) {
     this.id = id;
     this.x = x;
     this.y = y;
-    this.radius = 12;
+    this.radius = 13;
     this.zoneId = zoneId;
+    this.destination = destination;
     this.color = color;
     this.label = label;
+    this.priority = priority;
+    this.route = route;
     this.ttl = ttl;
     this.maxTtl = ttl;
   }
