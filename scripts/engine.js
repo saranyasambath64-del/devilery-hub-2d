@@ -148,7 +148,9 @@ export class GameEngine {
 
     // Packages, Conveyor, Hazards & Routes
     this.hazardManager.update(dt, this.zones);
-    this.packageManager.update(dt, level, this.zones, this.scoreManager.delivered);
+    this.packageManager.update(dt, level, this.zones, this.scoreManager.delivered, () => {
+      this.scoreManager.recordFailed();
+    });
     if (!this.hazardManager.isConveyorJammed()) {
       this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
     }
@@ -217,20 +219,21 @@ export class GameEngine {
   _onLevelComplete() {
     this.isRunning = false;
     this.audio.playLevelComplete();
+    this.scoreManager.applyTimeBonus(this.timerManager.getRemainingSeconds());
+    const summary = this.scoreManager.getBreakdownText();
 
     if (this.levelManager.hasNextLevel()) {
       this.loadLevel(this.levelManager.levelIndex + 1);
-      const nextLevel = this.levelManager.getCurrentLevel();
       this.ui.showOverlay(
         'Level 1 Complete!',
-        `Score: ${this.scoreManager.score} • Mistakes: ${this.scoreManager.incorrectAssignments}. Ready for ${nextLevel.name}?`,
+        summary,
         'Continue to Level 2',
         false
       );
     } else {
       this.ui.showOverlay(
         'All Levels Complete!',
-        `You mastered Delivery Hub with a final score of ${this.scoreManager.score}!`,
+        summary,
         'Play Again',
         true
       );
@@ -285,8 +288,7 @@ export class GameEngine {
             const idx = this.packageManager.packages.indexOf(selectedPkg);
             if (idx !== -1) this.packageManager.packages.splice(idx, 1);
             this.selectedPackageId = null;
-            const bonus = selectedPkg.priority === 'URGENT' ? 50 : 0;
-            this.scoreManager.recordDelivery(100 + bonus);
+            this.scoreManager.recordDelivery(100, selectedPkg.priority);
             this.audio.playDropoff();
             this._spawnParticles(zone.x + zone.width / 2, zone.y + zone.height / 2, zone.color, 14);
             this.tutorialManager.onPackageDelivered(this.scoreManager.delivered);
