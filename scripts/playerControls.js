@@ -1,6 +1,9 @@
 export class PlayerControls {
-  constructor() {
+  constructor(canvas) {
+    this.canvas = canvas;
     this.keys = new Set();
+    this.mouseTarget = null;
+    this.isMouseDown = false;
     this._onPauseCallback = null;
     this._bindEvents();
   }
@@ -14,6 +17,11 @@ export class PlayerControls {
       const key = e.key.toLowerCase();
       this.keys.add(key);
 
+      // Keyboard movement cancels active mouse target
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+        this.mouseTarget = null;
+      }
+
       if ((key === 'p' || key === 'escape') && this._onPauseCallback) {
         this._onPauseCallback();
       }
@@ -25,9 +33,36 @@ export class PlayerControls {
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.key.toLowerCase());
     });
+
+    if (this.canvas) {
+      this.canvas.addEventListener('mousedown', (e) => {
+        this.isMouseDown = true;
+        this._setMouseTarget(e);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (this.isMouseDown) {
+          this._setMouseTarget(e);
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        this.isMouseDown = false;
+      });
+    }
   }
 
-  getMovementVector() {
+  _setMouseTarget(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+    this.mouseTarget = {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  }
+
+  getMovementVector(playerX, playerY) {
     let dx = 0;
     let dy = 0;
 
@@ -38,14 +73,27 @@ export class PlayerControls {
 
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
+      return { dx: dx / len, dy: dy / len };
     }
 
-    return { dx, dy };
+    // Mouse click-to-move / drag steering
+    if (this.mouseTarget && playerX !== undefined && playerY !== undefined) {
+      const diffX = this.mouseTarget.x - playerX;
+      const diffY = this.mouseTarget.y - playerY;
+      const dist = Math.hypot(diffX, diffY);
+      if (dist > 8) {
+        return { dx: diffX / dist, dy: diffY / dist };
+      } else {
+        this.mouseTarget = null;
+      }
+    }
+
+    return { dx: 0, dy: 0 };
   }
 
   clear() {
     this.keys.clear();
+    this.mouseTarget = null;
+    this.isMouseDown = false;
   }
 }

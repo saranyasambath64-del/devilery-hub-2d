@@ -19,7 +19,7 @@ export class GameEngine {
 
     this.renderer = new Renderer(this.ctx, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.audio = new AudioManager();
-    this.controls = new PlayerControls();
+    this.controls = new PlayerControls(this.canvas);
     this.packageManager = new PackageManager(this.audio);
     this.conveyorSystem = new ConveyorSystem();
     this.routeManager = new RouteManager();
@@ -30,6 +30,7 @@ export class GameEngine {
     this.isRunning = false;
     this.isPaused = false;
     this.lastTimestamp = 0;
+    this.elapsedTime = 0;
 
     this.player = new Player(480, 375);
     this.zones = [];
@@ -95,6 +96,7 @@ export class GameEngine {
 
     const dt = Math.min((timestamp - this.lastTimestamp) / 1000, 0.05);
     this.lastTimestamp = timestamp;
+    this.elapsedTime += dt;
 
     this._update(dt);
     this.renderer.render(this._getRenderState());
@@ -159,7 +161,7 @@ export class GameEngine {
   }
 
   _updatePlayer(dt) {
-    const { dx, dy } = this.controls.getMovementVector();
+    const { dx, dy } = this.controls.getMovementVector(this.player.x, this.player.y);
 
     if (dx !== 0 || dy !== 0) {
       this.player.angle = Math.atan2(dy, dx);
@@ -218,6 +220,8 @@ export class GameEngine {
       packages: this.packageManager.packages,
       player: this.player,
       particles: this.particles,
+      time: this.elapsedTime,
+      mouseTarget: this.controls.mouseTarget,
     };
   }
 
