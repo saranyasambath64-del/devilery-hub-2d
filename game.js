@@ -19,6 +19,7 @@ const btnInstructions = document.getElementById('btn-instructions');
 const btnSettings = document.getElementById('btn-settings');
 const btnRestart = document.getElementById('btn-restart');
 const btnMainMenu = document.getElementById('btn-main-menu');
+const btnBackHome = document.getElementById('btn-back-home');
 const btnCollect = document.getElementById('btn-collect');
 const btnDeliver = document.getElementById('btn-deliver');
 
@@ -85,6 +86,7 @@ const ui = {
     btnStart.dataset.action = isRestart && !engine.isPaused ? 'restart' : 'start';
     btnRestart.classList.toggle('hidden', !isRestart);
     btnMainMenu.classList.toggle('hidden', !showMainMenu);
+    btnBackHome.classList.toggle('hidden', !showMainMenu);
     showPanel(menuMain);
     overlay.classList.remove('hidden');
   },
@@ -191,6 +193,11 @@ btnToggleFuel.addEventListener('click', () => {
 
 btnRestart.addEventListener('click', () => { engine.audio.playButtonClick(); engine.restartGame(); });
 btnMainMenu.addEventListener('click', () => { engine.audio.playButtonClick(); engine.returnToMenu(); });
+btnBackHome.addEventListener('click', () => {
+  engine.audio.playButtonClick();
+  engine.audio.stopMusic();
+  engine.returnToMenu();
+});
 btnPause.addEventListener('click', () => { engine.audio.playButtonClick(); engine.togglePause(); });
 btnMute.addEventListener('click', () => {
   const on = engine.audio.toggleMusic();
