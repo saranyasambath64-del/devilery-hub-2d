@@ -129,6 +129,36 @@ body {
   to { transform: translateX(-50%) scale(1.06); }
 }
 
+.collect-btn {
+  background: #f59e0b;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.45);
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 0.76rem;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px;
+  color: var(--text-muted);
+}
+
+.info-grid strong {
+  color: var(--accent);
+}
+
+.mini-guide {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .side-panel { display: flex; flex-direction: column; gap: 12px; }
 
 .panel-box {

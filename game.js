@@ -19,6 +19,7 @@ const btnInstructions = document.getElementById('btn-instructions');
 const btnSettings = document.getElementById('btn-settings');
 const btnRestart = document.getElementById('btn-restart');
 const btnMainMenu = document.getElementById('btn-main-menu');
+const btnCollect = document.getElementById('btn-collect');
 const btnDeliver = document.getElementById('btn-deliver');
 
 const btnBackLevels = document.getElementById('btn-back-levels');
@@ -42,8 +43,15 @@ const hudOrders = document.getElementById('hud-orders');
 const hudDelivered = document.getElementById('hud-delivered');
 const hudProgressFill = document.getElementById('hud-progress-fill');
 const hudDestination = document.getElementById('hud-destination');
+const hudCargo = document.getElementById('hud-cargo');
+const hudTraffic = document.getElementById('hud-traffic');
 const hudSpeed = document.getElementById('hud-speed');
 const hudTime = document.getElementById('hud-time');
+
+const panelSpeed = document.getElementById('panel-speed');
+const panelGear = document.getElementById('panel-gear');
+const panelCondition = document.getElementById('panel-condition');
+const panelStatus = document.getElementById('panel-status');
 
 function showPanel(panel) {
   [menuMain, menuLevels, menuInstructions, menuSettings].forEach((p) => p.classList.add('hidden'));
@@ -51,7 +59,7 @@ function showPanel(panel) {
 }
 
 const ui = {
-  updateHud({ level, objective, score, coins, ordersCount, delivered, progressPercent, speedKmh, destination, time }) {
+  updateHud({ level, objective, score, coins, ordersCount, delivered, progressPercent, speedKmh, gear, condition, cargoStatus, trafficWarning, destination, time }) {
     hudLevel.textContent = level;
     hudObjective.textContent = objective;
     hudScore.textContent = score;
@@ -59,9 +67,16 @@ const ui = {
     hudOrders.textContent = ordersCount;
     hudDelivered.textContent = delivered;
     hudProgressFill.style.width = `${progressPercent}%`;
+    hudCargo.textContent = cargoStatus;
+    hudTraffic.textContent = trafficWarning;
     hudDestination.textContent = destination;
     hudSpeed.textContent = `${speedKmh} km/h`;
     hudTime.textContent = time;
+
+    panelSpeed.textContent = `${speedKmh} km/h`;
+    panelGear.textContent = gear;
+    panelCondition.textContent = condition;
+    panelStatus.textContent = cargoStatus;
   },
   showOverlay(title, subtitle, primaryLabel, isRestart, showMainMenu = false) {
     overlayTitle.textContent = title;
@@ -85,10 +100,16 @@ const ui = {
   hideOverlay() {
     overlay.classList.add('hidden');
   },
+  setCollectButtonVisible(visible, info) {
+    btnCollect.classList.toggle('hidden', !visible);
+    if (visible && info) {
+      btnCollect.textContent = `🍔 COLLECT FOOD: ${info.order.foodName} (E)`;
+    }
+  },
   setDeliverButtonVisible(visible, info) {
     btnDeliver.classList.toggle('hidden', !visible);
     if (visible && info) {
-      btnDeliver.textContent = `📦 Deliver ${info.order.icon} to ${info.customer.name} (E)`;
+      btnDeliver.textContent = `📦 DELIVER FOOD to ${info.customer.name} (E)`;
     }
   },
 };
@@ -176,6 +197,7 @@ btnMute.addEventListener('click', () => {
   btnMute.textContent = on ? '🎵' : '🔇';
   btnToggleMusic.textContent = on ? 'ON' : 'OFF';
 });
+btnCollect.addEventListener('click', () => engine.collectFromNearbyRestaurant());
 btnDeliver.addEventListener('click', () => engine.deliverToNearbyCustomer());
 
 // On-screen Vehicle Control Panel bindings

@@ -43,6 +43,9 @@ export class GameEngine {
     this.spawnTimer = 0;
     this.confirmation = null;
     this.nearbyCustomer = null;
+    this.nearbyRestaurant = null;
+    this.shake = 0;
+    this.vehicleCondition = 'Good';
 
     this.controls.onPause(() => {
       if (this.isRunning) this.togglePause();
@@ -51,7 +54,10 @@ export class GameEngine {
       if (this.isRunning && !this.isPaused) this.audio.playHorn();
     });
     this.controls.onDeliver(() => {
-      if (this.isRunning && !this.isPaused) this.deliverToNearbyCustomer();
+      if (this.isRunning && !this.isPaused) {
+        if (this.nearbyRestaurant) this.collectFromNearbyRestaurant();
+        else if (this.nearbyCustomer) this.deliverToNearbyCustomer();
+      }
     });
 
     this.loadLevel(0);
@@ -80,6 +86,9 @@ export class GameEngine {
     this.particles = [];
     this.confirmation = null;
     this.nearbyCustomer = null;
+    this.nearbyRestaurant = null;
+    this.shake = 0;
+    this.vehicleCondition = 'Good';
     this.spawnTimer = 0.5;
 
     this.scoreManager.resetLevel();
@@ -161,9 +170,9 @@ export class GameEngine {
   _update(dt) {
     const level = this.levelManager.getCurrentLevel();
 
-    // Timer & thriller music intensity
+    // Timer & thriller music intensity (scales with low time or high speed)
     const expired = this.timerManager.update(dt);
-    this.audio.setIntensity(this.timerManager.getRemainingSeconds() <= 20);
+    this.audio.setIntensity(this.timerManager.getRemainingSeconds() <= 15 || this.player.speed > 180);
 
     if (expired) {
       this.isRunning = false;
@@ -203,13 +212,20 @@ export class GameEngine {
     for (const obs of this.obstacles) obs.update(dt);
     for (const sig of this.signals) sig.update(dt);
 
-    // Update player vehicle movement
+    // Update player vehicle movement & check traffic collisions
     this._updatePlayer(dt, level);
+    if (this._checkTrafficCollision()) {
+      return;
+    }
     this._updateCamera(level);
 
-    // Check restaurant pickups & nearby customer delivery
-    this._handleRestaurantPickups();
+    // Check nearby restaurant pickup & nearby customer delivery
+    this._checkNearbyRestaurant();
     this._checkNearbyCustomer();
+
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt * 28);
+    }
 
     // Update confirmation & particles
     if (this.confirmation) {
@@ -301,30 +317,73 @@ export class GameEngine {
     );
   }
 
-  _handleRestaurantPickups() {
-    if (this.player.cargo.length >= this.player.maxCargo) return;
+  _checkTrafficCollision() {
+    const b = this.player.getBounds();
+    for (const obs of this.obstacles) {
+      if (!obs.isMoving) continue;
+      if (CollisionSystem.aabbOverlap(b, obs)) {
+        this.player.speed = 0;
+        this.vehicleCondition = 'Crashed!';
+        this.shake = 16;
+        this.isRunning = false;
+        this.state = 'GAME_OVER';
+        this.audio.playCollision();
+        this.audio.playFail();
+        this._spawnParticles(this.player.x, this.player.y, '#ef4444', 24);
+        this._spawnParticles(this.player.x, this.player.y, '#f59e0b', 16);
+        this._updateHud();
+        this.ui.showOverlay(
+          '💥 Vehicle Collision — GAME OVER',
+          `You crashed into incoming traffic! Delivered: ${this.scoreManager.delivered}. Score: ${this.scoreManager.score}.`,
+          'Restart Level',
+          true,
+          true
+        );
+        return true;
+      }
+    }
+    return false;
+  }
 
-    for (const rest of this.restaurants) {
-      const rx = rest.x + rest.width / 2;
-      const ry = rest.y + rest.height / 2;
-      if (Math.hypot(this.player.x - rx, this.player.y - ry) < 62) {
-        const order = this.orders.find((o) => o.status === 'WAITING_PICKUP' && o.restaurantId === rest.id);
-        if (order && this.player.cargo.length < this.player.maxCargo) {
-          order.status = 'IN_TRANSIT';
-          this.player.cargo.push(order);
-          this.audio.playPickup();
-          this._spawnParticles(rx, ry, order.color, 10);
-          this.confirmation = {
-            text: `Picked up ${order.icon} ${order.foodName} for ${order.customerName}!`,
-            color: order.color,
-            ttl: 2.2,
-          };
-          if (this.levelManager.fuelEnabled) {
-            this.player.fuel = Math.min(100, this.player.fuel + 25);
+  _checkNearbyRestaurant() {
+    this.nearbyRestaurant = null;
+    if (this.player.cargo.length < this.player.maxCargo) {
+      for (const rest of this.restaurants) {
+        const rx = rest.x + rest.width / 2;
+        const ry = rest.y + rest.height / 2;
+        if (Math.hypot(this.player.x - rx, this.player.y - ry) < 68) {
+          const order = this.orders.find((o) => o.status === 'WAITING_PICKUP' && o.restaurantId === rest.id);
+          if (order) {
+            this.nearbyRestaurant = { restaurant: rest, order };
+            break;
           }
         }
       }
     }
+    this.ui.setCollectButtonVisible(Boolean(this.nearbyRestaurant), this.nearbyRestaurant);
+  }
+
+  collectFromNearbyRestaurant() {
+    if (!this.nearbyRestaurant || this.player.cargo.length >= this.player.maxCargo) return;
+    const { restaurant, order } = this.nearbyRestaurant;
+    const rx = restaurant.x + restaurant.width / 2;
+    const ry = restaurant.y + restaurant.height / 2;
+
+    order.status = 'IN_TRANSIT';
+    this.player.cargo.push(order);
+    this.audio.playPickup();
+    this._spawnParticles(rx, ry, order.color, 12);
+    this.confirmation = {
+      text: `Food Collected Successfully! (${order.icon} ${order.foodName})`,
+      color: order.color,
+      ttl: 2.4,
+    };
+    if (this.levelManager.fuelEnabled) {
+      this.player.fuel = Math.min(100, this.player.fuel + 25);
+    }
+    this.nearbyRestaurant = null;
+    this.ui.setCollectButtonVisible(false, null);
+    this._updateHud();
   }
 
   _checkNearbyCustomer() {
@@ -424,6 +483,7 @@ export class GameEngine {
       particles: this.particles,
       targetPoint: this._getTargetPoint(),
       confirmation: this.confirmation,
+      shake: this.shake,
     };
   }
 
@@ -441,6 +501,13 @@ export class GameEngine {
       destinationText = `Go to ${o.restaurantName}`;
     }
 
+    const speedKmh = Math.round(this.player.speed * 0.25);
+    const gear = speedKmh === 0 ? 'P' : speedKmh < 30 ? '1' : speedKmh < 55 ? '2' : '3';
+    const cargoStatus = this.player.cargo.length > 0 ? 'Food Collected' : 'Empty';
+    const nearbyTraffic = this.obstacles.some(
+      (o) => o.isMoving && Math.hypot(o.x - this.player.x, o.y - this.player.y) < 130
+    );
+
     this.ui.updateHud({
       level: `${this.levelManager.levelIndex + 1} / ${this.levelManager.getTotalLevels()}`,
       objective: `Deliver ${remaining} more`,
@@ -449,7 +516,11 @@ export class GameEngine {
       ordersCount: this.orders.length,
       delivered: `${this.scoreManager.delivered} / ${level.targetDeliveries}`,
       progressPercent,
-      speedKmh: Math.round(this.player.speed * 0.25),
+      speedKmh,
+      gear,
+      condition: this.vehicleCondition,
+      cargoStatus,
+      trafficWarning: nearbyTraffic ? '⚠ Traffic Near!' : 'Clear',
       destination: destinationText,
       time: `${this.timerManager.getRemainingSeconds()}s`,
     });

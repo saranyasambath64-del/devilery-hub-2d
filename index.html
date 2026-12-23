@@ -28,9 +28,11 @@
           </div>
           <div class="progress-track"><div id="hud-progress-fill" class="progress-fill" style="width: 0%"></div></div>
         </div>
+        <div class="stat-pill"><span class="stat-label">Cargo</span><span id="hud-cargo" class="stat-value">Empty</span></div>
+        <div class="stat-pill"><span class="stat-label">Traffic</span><span id="hud-traffic" class="stat-value">Clear</span></div>
         <div class="stat-pill"><span class="stat-label">Dest</span><span id="hud-destination" class="stat-value">Pick up an order</span></div>
         <div class="stat-pill"><span class="stat-label">Speed</span><span id="hud-speed" class="stat-value">0 km/h</span></div>
-        <div class="stat-pill"><span class="stat-label">Time</span><span id="hud-time" class="stat-value">90s</span></div>
+        <div class="stat-pill"><span class="stat-label">Time</span><span id="hud-time" class="stat-value">40s</span></div>
       </div>
       <div class="hud-controls">
         <button id="btn-mute" class="icon-btn" title="Toggle Music">🎵</button>
@@ -42,8 +44,9 @@
       <main class="canvas-wrapper">
         <canvas id="game-canvas" width="960" height="600"></canvas>
 
-        <!-- Floating Deliver Button when near matching customer -->
-        <button id="btn-deliver" class="deliver-btn hidden">📦 Deliver Food (E)</button>
+        <!-- Floating Collect & Deliver Buttons -->
+        <button id="btn-collect" class="deliver-btn collect-btn hidden">🍔 COLLECT FOOD (E)</button>
+        <button id="btn-deliver" class="deliver-btn hidden">📦 DELIVER FOOD (E)</button>
 
         <!-- Homepage / Menus / Level Complete / Game Over Overlay -->
         <div id="overlay" class="overlay">
@@ -125,23 +128,33 @@
         </div>
 
         <div class="panel-box">
-          <h3>🚚 Vehicle Controls</h3>
+          <h3>🚚 Vehicle Control &amp; Guide</h3>
           <div class="dpad">
             <div></div>
-            <button id="ctrl-up" class="ctrl-btn">▲</button>
+            <button id="ctrl-up" class="ctrl-btn">UP ▲</button>
             <div></div>
-            <button id="ctrl-left" class="ctrl-btn">◀</button>
-            <button id="ctrl-down" class="ctrl-btn">▼</button>
-            <button id="ctrl-right" class="ctrl-btn">▶</button>
+            <button id="ctrl-left" class="ctrl-btn">◀ LEFT</button>
+            <button id="ctrl-down" class="ctrl-btn">DOWN ▼</button>
+            <button id="ctrl-right" class="ctrl-btn">RIGHT ▶</button>
           </div>
           <div class="action-row">
-            <button id="ctrl-accel" class="ctrl-btn accel-btn">ACCEL</button>
+            <button id="ctrl-accel" class="ctrl-btn accel-btn">ACCELERATE</button>
             <button id="ctrl-brake" class="ctrl-btn brake-btn">BRAKE</button>
             <button id="ctrl-horn" class="ctrl-btn horn-btn">📢</button>
           </div>
           <div class="speed-slider-row">
             <label for="speed-slider">Max Speed</label>
             <input id="speed-slider" type="range" min="160" max="360" value="260" />
+          </div>
+          <div class="info-grid">
+            <div><span>Speed:</span> <strong id="panel-speed">0 km/h</strong></div>
+            <div><span>Gear:</span> <strong id="panel-gear">P</strong></div>
+            <div><span>Condition:</span> <strong id="panel-condition">Good</strong></div>
+            <div><span>Status:</span> <strong id="panel-status">Empty</strong></div>
+          </div>
+          <div class="mini-guide">
+            <div><strong>Keyboard:</strong> <kbd>WASD</kbd>/<kbd>Arrows</kbd> Move • <kbd>Space</kbd> Brake • <kbd>Shift</kbd> Boost</div>
+            <div><strong>Steps:</strong> Visit restaurant → Collect food → Follow map → Avoid traffic → Deliver food!</div>
           </div>
         </div>
       </aside>

@@ -15,13 +15,15 @@ export class Renderer {
 
   render(state) {
     const { ctx } = this;
-    const { level, camera, time, player, restaurants, customers, obstacles, signals, orders, particles, targetPoint, confirmation } = state;
+    const { level, camera, time, player, restaurants, customers, obstacles, signals, orders, particles, targetPoint, confirmation, shake } = state;
     if (!level) return;
 
     ctx.clearRect(0, 0, this.width, this.height);
 
     ctx.save();
-    ctx.translate(-camera.x, -camera.y);
+    const shakeX = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    const shakeY = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
 
     this._drawCityGround(ctx, level);
     this._drawRoads(ctx, level.roads);
@@ -41,15 +43,19 @@ export class Renderer {
 
     // Obstacles & moving traffic
     for (const obs of obstacles) {
-      ctx.save();
-      ctx.fillStyle = obs.color || '#1e293b';
-      ctx.strokeStyle = obs.isMoving ? '#fde68a' : obs.isRoadblock ? '#ef4444' : '#475569';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      if (obs.isMoving) {
+        Sprites.drawTrafficVehicle(ctx, obs);
+      } else {
+        ctx.save();
+        ctx.fillStyle = obs.color || '#1e293b';
+        ctx.strokeStyle = obs.isRoadblock ? '#ef4444' : '#475569';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Restaurants

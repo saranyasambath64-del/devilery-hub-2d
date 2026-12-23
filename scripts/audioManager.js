@@ -118,6 +118,11 @@ export class AudioManager {
     this._playRawTone(480, 0.09, 'square', 0.06);
   }
 
+  playCollision() {
+    this._playRawTone(95, 0.28, 'sawtooth', 0.18);
+    setTimeout(() => this._playRawTone(65, 0.35, 'square', 0.14), 70);
+  }
+
   playLevelComplete() {
     [523, 659, 784, 1046].forEach((freq, idx) => {
       setTimeout(() => this._playRawTone(freq, 0.16, 'triangle', 0.13), idx * 90);

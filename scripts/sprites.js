@@ -30,6 +30,26 @@ export const Sprites = {
     ctx.textAlign = 'center';
     ctx.fillText(rest.name, rest.x + rest.width / 2, rest.y + rest.height / 2 + 6);
 
+    // Visible Restaurant Worker standing at the pickup counter
+    const workerX = rest.x + rest.width / 2;
+    const workerY = rest.y + rest.height + 10 + Math.sin(time * 4) * 1.2;
+    ctx.fillStyle = rest.color;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(workerX - 8, workerY - 5, 16, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(workerX, workerY, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(workerX, workerY - 2, 4.5, Math.PI, 0);
+    ctx.fill();
+
     // Pickup indicator if order is waiting
     if (hasPendingOrder) {
       const bob = Math.sin(time * 6) * 3;
@@ -142,6 +162,40 @@ export const Sprites = {
       ctx.stroke();
     });
 
+    ctx.restore();
+  },
+
+  drawTrafficVehicle(ctx, obs) {
+    ctx.save();
+    const cx = obs.x + obs.width / 2;
+    const cy = obs.y + obs.height / 2;
+    ctx.translate(cx, cy);
+    if (obs.vx < 0) ctx.rotate(Math.PI);
+
+    // Vehicle body
+    ctx.fillStyle = obs.color || '#f59e0b';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-obs.width / 2, -obs.height / 2, obs.width, obs.height, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Headlight
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(obs.width / 2 - 3, -obs.height / 2 + 3, 3, 4);
+    ctx.fillRect(obs.width / 2 - 3, obs.height / 2 - 7, 3, 4);
+
+    // Rider / windshield
+    if (obs.trafficType === 'bicycle' || obs.trafficType === 'scooter' || obs.trafficType === 'motorcycle') {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(obs.width / 2 - 10, -obs.height / 2 + 3, 6, obs.height - 6);
+    }
     ctx.restore();
   },
 

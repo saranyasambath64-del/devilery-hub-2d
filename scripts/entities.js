@@ -80,7 +80,7 @@ export class FoodOrder {
 }
 
 export class Obstacle {
-  constructor({ x, y, width, height, vx = 0, vy = 0, minX = 0, maxX = 0, minY = 0, maxY = 0, isMoving = false, color = '#475569', isRoadblock = false }) {
+  constructor({ x, y, width, height, vx = 0, vy = 0, minX = 0, maxX = 0, minY = 0, maxY = 0, isMoving = false, color = '#475569', isRoadblock = false, trafficType = 'car' }) {
     this.x = x;
     this.y = y;
     this.width = width;
@@ -94,6 +94,7 @@ export class Obstacle {
     this.isMoving = isMoving;
     this.color = color;
     this.isRoadblock = isRoadblock;
+    this.trafficType = trafficType;
   }
 
   update(dt) {
