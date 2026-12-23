@@ -21,6 +21,10 @@ export class PackageManager {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.packages.length < level.maxPackagesAtHub) {
       this.spawnPackage(level, zones);
+      // Level 2: occasional simultaneous package arrival when space allows
+      if (level.id >= 2 && this.packages.length < level.maxPackagesAtHub && Math.random() < 0.45) {
+        this.spawnPackage(level, zones);
+      }
       this.spawnTimer = dynamicInterval;
     }
 
@@ -41,12 +45,14 @@ export class PackageManager {
     const y = level.hub.y + pad + Math.random() * (level.hub.height - pad * 2);
 
     const roll = Math.random();
+    const urgentThreshold = level.id >= 2 ? 0.35 : 0.2;
+    const expressThreshold = level.id >= 2 ? 0.7 : 0.5;
     let priority = 'STANDARD';
     let ttlMultiplier = 1.0;
-    if (roll < 0.2) {
+    if (roll < urgentThreshold) {
       priority = 'URGENT';
       ttlMultiplier = 0.7;
-    } else if (roll < 0.5) {
+    } else if (roll < expressThreshold) {
       priority = 'EXPRESS';
       ttlMultiplier = 0.85;
     }

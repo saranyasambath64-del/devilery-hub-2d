@@ -285,7 +285,8 @@ export class GameEngine {
             const idx = this.packageManager.packages.indexOf(selectedPkg);
             if (idx !== -1) this.packageManager.packages.splice(idx, 1);
             this.selectedPackageId = null;
-            this.scoreManager.recordDelivery(100);
+            const bonus = selectedPkg.priority === 'URGENT' ? 50 : 0;
+            this.scoreManager.recordDelivery(100 + bonus);
             this.audio.playDropoff();
             this._spawnParticles(zone.x + zone.width / 2, zone.y + zone.height / 2, zone.color, 14);
             this.tutorialManager.onPackageDelivered(this.scoreManager.delivered);
