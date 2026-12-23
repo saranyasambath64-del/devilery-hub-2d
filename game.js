@@ -14,6 +14,7 @@ const btnInstructions = document.getElementById('btn-instructions');
 const btnSoundSettings = document.getElementById('btn-sound-settings');
 const btnExit = document.getElementById('btn-exit');
 const btnRestart = document.getElementById('btn-restart');
+const btnMainMenu = document.getElementById('btn-main-menu');
 
 const btnBackInstructions = document.getElementById('btn-back-instructions');
 const btnBackSound = document.getElementById('btn-back-sound');
@@ -53,12 +54,13 @@ const ui = {
     hudHazard.className = `stat-value ${hazardClass}`;
     hudTime.textContent = time;
   },
-  showOverlay(title, subtitle, primaryLabel, isRestart) {
+  showOverlay(title, subtitle, primaryLabel, isRestart, showMainMenu = false) {
     overlayTitle.textContent = title;
     overlaySubtitle.textContent = subtitle;
     btnStart.textContent = primaryLabel;
-    btnStart.dataset.action = isRestart ? 'restart' : 'start';
+    btnStart.dataset.action = isRestart && !engine.isPaused ? 'restart' : 'start';
     btnRestart.classList.toggle('hidden', !isRestart);
+    btnMainMenu.classList.toggle('hidden', !showMainMenu);
     showPanel(menuMain);
     overlay.classList.remove('hidden');
   },
@@ -116,7 +118,13 @@ btnExit.addEventListener('click', () => {
 });
 
 btnRestart.addEventListener('click', () => {
+  engine.audio.playButtonClick();
   engine.restartGame();
+});
+
+btnMainMenu.addEventListener('click', () => {
+  engine.audio.playButtonClick();
+  engine.returnToMenu();
 });
 
 btnPause.addEventListener('click', () => {

@@ -31,6 +31,7 @@ export class GameEngine {
     this.tutorialManager = new TutorialManager();
     this.hazardManager = new HazardManager();
 
+    this.state = 'MENU'; // 'MENU' | 'TUTORIAL' | 'PLAYING' | 'PAUSED' | 'LEVEL_COMPLETE' | 'GAME_OVER' | 'VICTORY'
     this.isRunning = false;
     this.isPaused = false;
     this.lastTimestamp = 0;
@@ -84,9 +85,26 @@ export class GameEngine {
   start() {
     this.isRunning = true;
     this.isPaused = false;
+    this.state = this.levelManager.levelIndex === 0 ? 'TUTORIAL' : 'PLAYING';
     this.ui.hideOverlay();
     this.lastTimestamp = performance.now();
     requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  returnToMenu() {
+    this.isRunning = false;
+    this.isPaused = false;
+    this.state = 'MENU';
+    this.scoreManager.resetAll();
+    this.loadLevel(0);
+    this.ui.showOverlay(
+      'DELIVERY HUB',
+      'Sort, load, and dispatch packages across the warehouse before time runs out.',
+      'Start Game',
+      false,
+      false
+    );
+    this._startIdleLoop();
   }
 
   restartGame() {
@@ -99,8 +117,10 @@ export class GameEngine {
     if (!this.isRunning) return;
     this.isPaused = !this.isPaused;
     if (this.isPaused) {
-      this.ui.showOverlay('Paused', 'Take a breather! Press Resume or P to continue.', 'Resume', false);
+      this.state = 'PAUSED';
+      this.ui.showOverlay('Paused', 'Take a breather! Press Resume or P to continue.', 'Resume', true, true);
     } else {
+      this.state = this.levelManager.levelIndex === 0 ? 'TUTORIAL' : 'PLAYING';
       this.ui.hideOverlay();
       this.lastTimestamp = performance.now();
       requestAnimationFrame((ts) => this._loop(ts));
@@ -223,18 +243,22 @@ export class GameEngine {
     const summary = this.scoreManager.getBreakdownText();
 
     if (this.levelManager.hasNextLevel()) {
+      this.state = 'LEVEL_COMPLETE';
       this.loadLevel(this.levelManager.levelIndex + 1);
       this.ui.showOverlay(
         'Level 1 Complete!',
         summary,
         'Continue to Level 2',
-        false
+        false,
+        true
       );
     } else {
+      this.state = 'VICTORY';
       this.ui.showOverlay(
         'All Levels Complete!',
         summary,
         'Play Again',
+        true,
         true
       );
     }
