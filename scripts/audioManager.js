@@ -3,10 +3,8 @@ export class AudioManager {
     this.ctx = null;
     this.muted = false;
     this.volumeScale = 0.8;
-  }
-
-  setVolume(value) {
-    this.volumeScale = Math.max(0, Math.min(1, value));
+    this.musicTimer = null;
+    this.musicStep = 0;
   }
 
   _ensureContext() {
@@ -21,9 +19,31 @@ export class AudioManager {
     }
   }
 
+  setVolume(value) {
+    this.volumeScale = Math.max(0, Math.min(1, value));
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     return this.muted;
+  }
+
+  startMusic() {
+    if (this.musicTimer) return;
+    const notes = [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 349.23];
+    this.musicTimer = setInterval(() => {
+      if (this.muted) return;
+      const freq = notes[this.musicStep % notes.length];
+      this.playTone(freq, 0.28, 'sine', 0.035);
+      this.musicStep += 1;
+    }, 450);
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
   }
 
   playTone(freq, duration = 0.12, type = 'sine', volume = 0.12) {
@@ -31,20 +51,28 @@ export class AudioManager {
     this._ensureContext();
     if (!this.ctx) return;
 
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
 
-    const scaledVolume = volume * this.volumeScale;
-    gain.gain.setValueAtTime(scaledVolume, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+      const scaledVolume = Math.max(0.001, volume * this.volumeScale);
+      gain.gain.setValueAtTime(scaledVolume, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
 
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
 
-    osc.start();
-    osc.stop(this.ctx.currentTime + duration);
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    } catch {
+      // Ensure audio errors never interrupt gameplay
+    }
+  }
+
+  playButtonClick() {
+    this.playTone(640, 0.05, 'sine', 0.08);
   }
 
   playPickup() {
@@ -55,6 +83,11 @@ export class AudioManager {
   playDropoff() {
     this.playTone(587, 0.08, 'sine', 0.14);
     setTimeout(() => this.playTone(880, 0.14, 'sine', 0.14), 60);
+  }
+
+  playHazardWarning() {
+    this.playTone(440, 0.1, 'square', 0.07);
+    setTimeout(() => this.playTone(440, 0.1, 'square', 0.07), 140);
   }
 
   playLevelComplete() {

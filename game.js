@@ -70,6 +70,8 @@ const ui = {
 const engine = new GameEngine(canvas, ui);
 
 btnStart.addEventListener('click', () => {
+  engine.audio.playButtonClick();
+  engine.audio.startMusic();
   if (btnStart.dataset.action === 'restart') {
     engine.restartGame();
   } else if (engine.isPaused) {
