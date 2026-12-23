@@ -25,7 +25,9 @@ const btnMute = document.getElementById('btn-mute');
 
 const hudLevel = document.getElementById('hud-level');
 const hudScore = document.getElementById('hud-score');
+const hudTotalPackages = document.getElementById('hud-total-packages');
 const hudDelivered = document.getElementById('hud-delivered');
+const hudRemaining = document.getElementById('hud-remaining');
 const hudCargo = document.getElementById('hud-cargo');
 const hudTime = document.getElementById('hud-time');
 
@@ -37,10 +39,12 @@ function showPanel(panel) {
 }
 
 const ui = {
-  updateHud({ level, score, delivered, cargo, time }) {
+  updateHud({ level, score, totalPackages, delivered, remaining, cargo, time }) {
     hudLevel.textContent = level;
     hudScore.textContent = score;
+    hudTotalPackages.textContent = totalPackages;
     hudDelivered.textContent = delivered;
+    hudRemaining.textContent = remaining;
     hudCargo.textContent = cargo;
     hudTime.textContent = time;
   },

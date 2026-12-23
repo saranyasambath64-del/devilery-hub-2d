@@ -316,10 +316,15 @@ export class GameEngine {
 
   _updateHud() {
     const level = this.levelManager.getCurrentLevel();
+    const totalPackages = this.packageManager.packages.length + this.player.cargo.length;
+    const remaining = Math.max(0, level.targetDeliveries - this.scoreManager.delivered);
+
     this.ui.updateHud({
       level: `${this.levelManager.levelIndex + 1} / ${this.levelManager.getTotalLevels()}`,
       score: this.scoreManager.score,
+      totalPackages,
       delivered: `${this.scoreManager.delivered} / ${level.targetDeliveries}`,
+      remaining,
       cargo:
         this.player.cargo.length === 0
           ? 'Empty'
