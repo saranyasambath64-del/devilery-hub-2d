@@ -2,14 +2,24 @@ export class PlayerControls {
   constructor(canvas) {
     this.canvas = canvas;
     this.keys = new Set();
+    this.virtual = { up: false, down: false, left: false, right: false, brake: false, accel: false };
     this.mouseTarget = null;
     this.isMouseDown = false;
     this._onPauseCallback = null;
+    this._onHornCallback = null;
+    this._onDeliverCallback = null;
     this._bindEvents();
   }
 
-  onPause(callback) {
-    this._onPauseCallback = callback;
+  onPause(cb) { this._onPauseCallback = cb; }
+  onHorn(cb) { this._onHornCallback = cb; }
+  onDeliver(cb) { this._onDeliverCallback = cb; }
+
+  setVirtualInput(control, active) {
+    if (control in this.virtual) {
+      this.virtual[control] = active;
+      if (active) this.mouseTarget = null;
+    }
   }
 
   _bindEvents() {
@@ -17,13 +27,18 @@ export class PlayerControls {
       const key = e.key.toLowerCase();
       this.keys.add(key);
 
-      // Keyboard movement cancels active mouse target
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
         this.mouseTarget = null;
       }
 
       if ((key === 'p' || key === 'escape') && this._onPauseCallback) {
         this._onPauseCallback();
+      }
+      if (key === 'h' && this._onHornCallback) {
+        this._onHornCallback();
+      }
+      if ((key === 'e' || key === 'enter') && this._onDeliverCallback) {
+        this._onDeliverCallback();
       }
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
         e.preventDefault();
@@ -39,13 +54,9 @@ export class PlayerControls {
         this.isMouseDown = true;
         this._setMouseTarget(e);
       });
-
       window.addEventListener('mousemove', (e) => {
-        if (this.isMouseDown) {
-          this._setMouseTarget(e);
-        }
+        if (this.isMouseDown) this._setMouseTarget(e);
       });
-
       window.addEventListener('mouseup', () => {
         this.isMouseDown = false;
       });
@@ -62,26 +73,35 @@ export class PlayerControls {
     };
   }
 
-  getMovementVector(playerX, playerY) {
+  isBraking() {
+    return this.keys.has(' ') || this.virtual.brake;
+  }
+
+  isAccelerating() {
+    return this.keys.has('shift') || this.virtual.accel;
+  }
+
+  getMovementVector(playerX, playerY, camera = { x: 0, y: 0 }) {
     let dx = 0;
     let dy = 0;
 
-    if (this.keys.has('w') || this.keys.has('arrowup')) dy -= 1;
-    if (this.keys.has('s') || this.keys.has('arrowdown')) dy += 1;
-    if (this.keys.has('a') || this.keys.has('arrowleft')) dx -= 1;
-    if (this.keys.has('d') || this.keys.has('arrowright')) dx += 1;
+    if (this.keys.has('w') || this.keys.has('arrowup') || this.virtual.up) dy -= 1;
+    if (this.keys.has('s') || this.keys.has('arrowdown') || this.virtual.down) dy += 1;
+    if (this.keys.has('a') || this.keys.has('arrowleft') || this.virtual.left) dx -= 1;
+    if (this.keys.has('d') || this.keys.has('arrowright') || this.virtual.right) dx += 1;
 
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy);
       return { dx: dx / len, dy: dy / len };
     }
 
-    // Mouse click-to-move / drag steering
     if (this.mouseTarget && playerX !== undefined && playerY !== undefined) {
-      const diffX = this.mouseTarget.x - playerX;
-      const diffY = this.mouseTarget.y - playerY;
+      const worldTargetX = this.mouseTarget.x + camera.x;
+      const worldTargetY = this.mouseTarget.y + camera.y;
+      const diffX = worldTargetX - playerX;
+      const diffY = worldTargetY - playerY;
       const dist = Math.hypot(diffX, diffY);
-      if (dist > 8) {
+      if (dist > 10) {
         return { dx: diffX / dist, dy: diffY / dist };
       } else {
         this.mouseTarget = null;
@@ -95,5 +115,6 @@ export class PlayerControls {
     this.keys.clear();
     this.mouseTarget = null;
     this.isMouseDown = false;
+    Object.keys(this.virtual).forEach((k) => (this.virtual[k] = false));
   }
 }

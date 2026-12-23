@@ -1,54 +1,58 @@
-import { CANVAS_WIDTH, CANVAS_HEIGHT } from './constants.js';
-import { Player, Particle } from './entities.js';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, FOOD_ITEMS } from './constants.js';
+import { Player, FoodOrder, Particle } from './entities.js';
 import { Renderer } from './renderer.js';
+import { MiniMap } from './minimap.js';
 import { AudioManager } from './audioManager.js';
 import { PlayerControls } from './playerControls.js';
-import { PackageManager } from './packageManager.js';
-import { ConveyorSystem } from './conveyorSystem.js';
-import { RouteManager } from './routeManager.js';
 import { CollisionSystem } from './collisionSystem.js';
 import { ScoreManager } from './scoreManager.js';
 import { TimerManager } from './timerManager.js';
 import { LevelManager } from './levelManager.js';
-import { TutorialManager } from './tutorialManager.js';
-import { HazardManager } from './hazardManager.js';
 
 export class GameEngine {
-  constructor(canvas, ui) {
+  constructor(canvas, minimapCanvas, ui) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.ui = ui;
 
     this.renderer = new Renderer(this.ctx, CANVAS_WIDTH, CANVAS_HEIGHT);
+    this.minimap = new MiniMap(minimapCanvas);
     this.audio = new AudioManager();
     this.controls = new PlayerControls(this.canvas);
-    this.packageManager = new PackageManager(this.audio);
-    this.conveyorSystem = new ConveyorSystem();
-    this.routeManager = new RouteManager();
     this.scoreManager = new ScoreManager();
     this.timerManager = new TimerManager();
     this.levelManager = new LevelManager();
-    this.tutorialManager = new TutorialManager();
-    this.hazardManager = new HazardManager();
 
-    this.state = 'MENU'; // 'MENU' | 'TUTORIAL' | 'PLAYING' | 'PAUSED' | 'LEVEL_COMPLETE' | 'GAME_OVER' | 'VICTORY'
+    this.state = 'MENU';
     this.isRunning = false;
     this.isPaused = false;
     this.lastTimestamp = 0;
     this.elapsedTime = 0;
-    this.maxMistakes = 5;
 
-    this.player = new Player(480, 375);
-    this.zones = [];
+    this.player = new Player(160, 300);
+    this.player.skin = this.levelManager.selectedSkin;
+    this.camera = { x: 0, y: 0 };
+
+    this.restaurants = [];
+    this.customers = [];
     this.obstacles = [];
+    this.signals = [];
+    this.orders = [];
     this.particles = [];
-    this.selectedPackageId = null;
+    this.orderSeq = 1;
+    this.spawnTimer = 0;
+    this.confirmation = null;
+    this.nearbyCustomer = null;
 
     this.controls.onPause(() => {
       if (this.isRunning) this.togglePause();
     });
-
-    this.canvas.addEventListener('click', (e) => this._handleCanvasClick(e));
+    this.controls.onHorn(() => {
+      if (this.isRunning && !this.isPaused) this.audio.playHorn();
+    });
+    this.controls.onDeliver(() => {
+      if (this.isRunning && !this.isPaused) this.deliverToNearbyCustomer();
+    });
 
     this.loadLevel(0);
     this._startIdleLoop();
@@ -58,59 +62,59 @@ export class GameEngine {
     const animateIdle = (ts) => {
       if (this.isRunning) return;
       this.elapsedTime = ts / 1000;
-      this.renderer.render(this._getRenderState());
+      const renderState = this._getRenderState();
+      this.renderer.render(renderState);
+      this.minimap.render(renderState);
       requestAnimationFrame(animateIdle);
     };
     requestAnimationFrame(animateIdle);
   }
 
   loadLevel(index) {
-    const { level, zones, obstacles } = this.levelManager.loadLevel(index);
-    this.zones = zones;
+    const { level, restaurants, customers, obstacles, signals } = this.levelManager.loadLevel(index);
+    this.restaurants = restaurants;
+    this.customers = customers;
     this.obstacles = obstacles;
+    this.signals = signals;
+    this.orders = [];
     this.particles = [];
+    this.confirmation = null;
+    this.nearbyCustomer = null;
+    this.spawnTimer = 0.5;
 
     this.scoreManager.resetLevel();
     this.timerManager.reset(level.duration);
-    this.packageManager.reset(0.6);
-    this.conveyorSystem.reset(level.hub, level.id);
-    this.routeManager.setZones(this.zones);
     this.player.reset(level.playerStart.x, level.playerStart.y);
-    this.tutorialManager.reset(index);
-    this.hazardManager.reset(level.id);
-
+    this.player.skin = this.levelManager.selectedSkin;
+    this._updateCamera(level);
     this._updateHud();
   }
 
-  start() {
+  start(levelIndex = this.levelManager.levelIndex) {
+    this.loadLevel(levelIndex);
     this.isRunning = true;
     this.isPaused = false;
-    this.state = this.levelManager.levelIndex === 0 ? 'TUTORIAL' : 'PLAYING';
+    this.state = 'PLAYING';
     this.ui.hideOverlay();
+    this.audio.setIntensity(false);
+    this.audio.startMusic();
     this.lastTimestamp = performance.now();
     requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  restartGame() {
+    this.scoreManager.resetAll();
+    this.start(this.levelManager.levelIndex);
   }
 
   returnToMenu() {
     this.isRunning = false;
     this.isPaused = false;
     this.state = 'MENU';
-    this.scoreManager.resetAll();
+    this.audio.setIntensity(false);
     this.loadLevel(0);
-    this.ui.showOverlay(
-      'DELIVERY HUB',
-      'Sort, load, and dispatch packages across the warehouse before time runs out.',
-      'Start Game',
-      false,
-      false
-    );
+    this.ui.showMenu();
     this._startIdleLoop();
-  }
-
-  restartGame() {
-    this.scoreManager.resetAll();
-    this.loadLevel(0);
-    this.start();
   }
 
   togglePause() {
@@ -120,19 +124,21 @@ export class GameEngine {
       this.state = 'PAUSED';
       this.ui.showOverlay('Paused', 'Take a breather! Press Resume or P to continue.', 'Resume', true, true);
     } else {
-      this.state = this.levelManager.levelIndex === 0 ? 'TUTORIAL' : 'PLAYING';
+      this.state = 'PLAYING';
       this.ui.hideOverlay();
       this.lastTimestamp = performance.now();
       requestAnimationFrame((ts) => this._loop(ts));
     }
   }
 
-  toggleMute() {
-    return this.audio.toggleMute();
+  setMaxSpeed(speed) {
+    this.player.maxSpeed = speed;
   }
 
-  setVolume(value) {
-    this.audio.setVolume(value);
+  setSkin(skinKey) {
+    this.player.skin = skinKey;
+    this.levelManager.selectedSkin = skinKey;
+    this.levelManager.saveProgress();
   }
 
   _loop(timestamp) {
@@ -143,7 +149,9 @@ export class GameEngine {
     this.elapsedTime += dt;
 
     this._update(dt);
-    this.renderer.render(this._getRenderState());
+    const renderState = this._getRenderState();
+    this.renderer.render(renderState);
+    this.minimap.render(renderState);
 
     if (this.isRunning && !this.isPaused) {
       requestAnimationFrame((ts) => this._loop(ts));
@@ -153,86 +161,216 @@ export class GameEngine {
   _update(dt) {
     const level = this.levelManager.getCurrentLevel();
 
-    // Timer
-    if (this.timerManager.update(dt)) {
+    // Timer & thriller music intensity
+    const expired = this.timerManager.update(dt);
+    this.audio.setIntensity(this.timerManager.getRemainingSeconds() <= 20);
+
+    if (expired) {
       this.isRunning = false;
+      this.state = 'GAME_OVER';
+      this.audio.playFail();
       this._updateHud();
       this.ui.showOverlay(
         'Time Up!',
-        `You delivered ${this.scoreManager.delivered} / ${level.targetDeliveries} packages with a score of ${this.scoreManager.score}.`,
+        `Delivered ${this.scoreManager.delivered} / ${level.targetDeliveries} orders. Score: ${this.scoreManager.score}.`,
         'Try Again',
+        true,
         true
       );
       return;
     }
 
-    // Packages, Conveyor, Hazards & Routes
-    this.hazardManager.update(dt, this.zones);
-    this.packageManager.update(dt, level, this.zones, this.scoreManager.delivered, () => {
-      this.scoreManager.recordFailed();
-    });
-    if (!this.hazardManager.isConveyorJammed()) {
-      this.conveyorSystem.update(dt, this.packageManager.packages, level.hub);
-    }
-    CollisionSystem.resolvePackageOverlap(this.packageManager.packages, level.hub);
-    this.routeManager.update(dt);
-
-    // Moving obstacles
-    for (const obs of this.obstacles) {
-      obs.update(dt);
+    // Spawn food orders
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0 && this.orders.length < level.maxOrders) {
+      this._spawnOrder(level);
+      this.spawnTimer = level.spawnInterval;
     }
 
-    // Player movement & collision
-    this._updatePlayer(dt);
-
-    // Pickups & Dropoffs
-    this.packageManager.handlePickups(this.player, (pkg) => {
-      this._spawnParticles(pkg.x, pkg.y, pkg.color, 6);
-      this.tutorialManager.onPackageSelectedOrPickedUp();
-    });
-
-    this.routeManager.handleDropoffs(this.player, (zone) => {
-      this.scoreManager.recordDelivery(100);
-      this.audio.playDropoff();
-      this._spawnParticles(this.player.x, this.player.y, zone.color, 12);
-      this.tutorialManager.onPackageDelivered(this.scoreManager.delivered);
-
-      if (this.scoreManager.delivered >= level.targetDeliveries) {
-        this._onLevelComplete();
+    // Update order TTL
+    for (let i = this.orders.length - 1; i >= 0; i--) {
+      this.orders[i].ttl -= dt;
+      if (this.orders[i].ttl <= 0) {
+        const ord = this.orders.splice(i, 1)[0];
+        const cargoIdx = this.player.cargo.indexOf(ord);
+        if (cargoIdx !== -1) this.player.cargo.splice(cargoIdx, 1);
+        this.scoreManager.recordFailed();
+        this.audio.playFail();
       }
-    });
+    }
 
-    // Particles
+    // Update moving traffic & signals
+    for (const obs of this.obstacles) obs.update(dt);
+    for (const sig of this.signals) sig.update(dt);
+
+    // Update player vehicle movement
+    this._updatePlayer(dt, level);
+    this._updateCamera(level);
+
+    // Check restaurant pickups & nearby customer delivery
+    this._handleRestaurantPickups();
+    this._checkNearbyCustomer();
+
+    // Update confirmation & particles
+    if (this.confirmation) {
+      this.confirmation.ttl -= dt;
+      if (this.confirmation.ttl <= 0) this.confirmation = null;
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       this.particles[i].update(dt);
-      if (this.particles[i].life <= 0) {
-        this.particles.splice(i, 1);
-      }
+      if (this.particles[i].life <= 0) this.particles.splice(i, 1);
     }
 
     this._updateHud();
   }
 
-  _updatePlayer(dt) {
-    const { dx, dy } = this.controls.getMovementVector(this.player.x, this.player.y);
+  _updatePlayer(dt, level) {
+    const { dx, dy } = this.controls.getMovementVector(this.player.x, this.player.y, this.camera);
+    const braking = this.controls.isBraking();
+    const accelerating = this.controls.isAccelerating();
+    this.player.isBraking = braking;
 
-    if (dx !== 0 || dy !== 0) {
-      this.player.angle = Math.atan2(dy, dx);
+    if (braking && this.player.speed > 40) {
+      this.audio.playBrake();
     }
+
+    if (braking) {
+      this.player.speed = Math.max(0, this.player.speed - this.player.brakeRate * dt);
+    } else if (dx !== 0 || dy !== 0) {
+      const targetMax = accelerating ? this.player.maxSpeed * 1.25 : this.player.maxSpeed;
+      this.player.speed = Math.min(targetMax, this.player.speed + this.player.accelRate * dt);
+
+      // Smooth steering rotation
+      const targetAngle = Math.atan2(dy, dx);
+      let diff = targetAngle - this.player.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.player.angle += diff * Math.min(1, dt * 12);
+    } else {
+      this.player.speed = Math.max(0, this.player.speed - this.player.decelRate * dt);
+    }
+
+    if (this.levelManager.fuelEnabled && this.player.speed > 5) {
+      this.player.fuel = Math.max(0, this.player.fuel - dt * 1.8);
+      if (this.player.fuel <= 0) this.player.speed *= 0.4;
+    }
+
+    const vx = Math.cos(this.player.angle) * this.player.speed * dt;
+    const vy = Math.sin(this.player.angle) * this.player.speed * dt;
 
     const prevX = this.player.x;
     const prevY = this.player.y;
 
-    this.player.x += dx * this.player.speed * dt;
-    this.player.x = Math.max(20, Math.min(CANVAS_WIDTH - 20, this.player.x));
+    this.player.x = Math.max(20, Math.min(level.worldWidth - 20, this.player.x + vx));
     if (CollisionSystem.collidesWithObstacles(this.player, this.obstacles)) {
       this.player.x = prevX;
+      this.player.speed *= 0.4;
     }
 
-    this.player.y += dy * this.player.speed * dt;
-    this.player.y = Math.max(20, Math.min(CANVAS_HEIGHT - 20, this.player.y));
+    this.player.y = Math.max(20, Math.min(level.worldHeight - 20, this.player.y + vy));
     if (CollisionSystem.collidesWithObstacles(this.player, this.obstacles)) {
       this.player.y = prevY;
+      this.player.speed *= 0.4;
+    }
+  }
+
+  _updateCamera(level) {
+    this.camera.x = Math.max(0, Math.min(level.worldWidth - CANVAS_WIDTH, this.player.x - CANVAS_WIDTH / 2));
+    this.camera.y = Math.max(0, Math.min(level.worldHeight - CANVAS_HEIGHT, this.player.y - CANVAS_HEIGHT / 2));
+  }
+
+  _spawnOrder(level) {
+    const rest = this.restaurants[Math.floor(Math.random() * this.restaurants.length)];
+    const cust = this.customers[Math.floor(Math.random() * this.customers.length)];
+    const food = FOOD_ITEMS[Math.floor(Math.random() * FOOD_ITEMS.length)];
+    const priority = level.id >= 4 && Math.random() < 0.35 ? 'URGENT' : 'STANDARD';
+
+    this.orders.push(
+      new FoodOrder({
+        id: `ORD-${String(this.orderSeq++).padStart(3, '0')}`,
+        foodName: food.name,
+        icon: food.icon,
+        color: food.color,
+        restaurantId: rest.id,
+        restaurantName: rest.name,
+        customerId: cust.id,
+        customerName: cust.name,
+        priority,
+        ttl: priority === 'URGENT' ? level.orderTtl * 0.75 : level.orderTtl,
+      })
+    );
+  }
+
+  _handleRestaurantPickups() {
+    if (this.player.cargo.length >= this.player.maxCargo) return;
+
+    for (const rest of this.restaurants) {
+      const rx = rest.x + rest.width / 2;
+      const ry = rest.y + rest.height / 2;
+      if (Math.hypot(this.player.x - rx, this.player.y - ry) < 62) {
+        const order = this.orders.find((o) => o.status === 'WAITING_PICKUP' && o.restaurantId === rest.id);
+        if (order && this.player.cargo.length < this.player.maxCargo) {
+          order.status = 'IN_TRANSIT';
+          this.player.cargo.push(order);
+          this.audio.playPickup();
+          this._spawnParticles(rx, ry, order.color, 10);
+          this.confirmation = {
+            text: `Picked up ${order.icon} ${order.foodName} for ${order.customerName}!`,
+            color: order.color,
+            ttl: 2.2,
+          };
+          if (this.levelManager.fuelEnabled) {
+            this.player.fuel = Math.min(100, this.player.fuel + 25);
+          }
+        }
+      }
+    }
+  }
+
+  _checkNearbyCustomer() {
+    this.nearbyCustomer = null;
+    for (const cust of this.customers) {
+      if (Math.hypot(this.player.x - cust.x, this.player.y - cust.y) < 52) {
+        const matchingOrder = this.player.cargo.find((o) => o.customerId === cust.id);
+        if (matchingOrder) {
+          this.nearbyCustomer = { customer: cust, order: matchingOrder };
+          break;
+        }
+      }
+    }
+    this.ui.setDeliverButtonVisible(Boolean(this.nearbyCustomer), this.nearbyCustomer);
+  }
+
+  deliverToNearbyCustomer() {
+    if (!this.nearbyCustomer) return;
+    const { customer, order } = this.nearbyCustomer;
+
+    const cargoIdx = this.player.cargo.indexOf(order);
+    if (cargoIdx !== -1) this.player.cargo.splice(cargoIdx, 1);
+
+    const ordIdx = this.orders.indexOf(order);
+    if (ordIdx !== -1) this.orders.splice(ordIdx, 1);
+
+    order.status = 'DELIVERED';
+    this.scoreManager.recordDelivery(100, order.priority);
+    this.levelManager.coins += order.priority === 'URGENT' ? 25 : 15;
+    this.levelManager.saveProgress();
+
+    this.audio.playDelivery();
+    this._spawnParticles(customer.x, customer.y, customer.color, 16);
+    this.confirmation = {
+      text: `✓ Delivered ${order.icon} to ${customer.name}! (+${order.priority === 'URGENT' ? 150 : 100} pts)`,
+      color: '#22c55e',
+      ttl: 2.5,
+    };
+
+    this.nearbyCustomer = null;
+    this.ui.setDeliverButtonVisible(false, null);
+    this._updateHud();
+
+    const level = this.levelManager.getCurrentLevel();
+    if (this.scoreManager.delivered >= level.targetDeliveries) {
+      this._onLevelComplete();
     }
   }
 
@@ -240,27 +378,16 @@ export class GameEngine {
     this.isRunning = false;
     this.audio.playLevelComplete();
     this.scoreManager.applyTimeBonus(this.timerManager.getRemainingSeconds());
+    this.levelManager.unlockNextLevel();
     const summary = this.scoreManager.getBreakdownText();
 
     if (this.levelManager.hasNextLevel()) {
       this.state = 'LEVEL_COMPLETE';
-      this.loadLevel(this.levelManager.levelIndex + 1);
-      this.ui.showOverlay(
-        'Level 1 Complete!',
-        summary,
-        'Continue to Level 2',
-        false,
-        true
-      );
+      this.levelManager.loadLevel(this.levelManager.levelIndex + 1);
+      this.ui.showOverlay('Level Complete!', summary, 'Continue to Next Level', false, true);
     } else {
       this.state = 'VICTORY';
-      this.ui.showOverlay(
-        'All Levels Complete!',
-        summary,
-        'Play Again',
-        true,
-        true
-      );
+      this.ui.showOverlay('🏆 Ultimate Victory!', `You completed all 5 levels! ${summary}`, 'Play Again', true, true);
     }
   }
 
@@ -270,133 +397,60 @@ export class GameEngine {
     }
   }
 
-  _handleCanvasClick(e) {
-    if (!this.isRunning || this.isPaused) return;
-
-    const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width / rect.width;
-    const scaleY = this.canvas.height / rect.height;
-    const clickX = (e.clientX - rect.left) * scaleX;
-    const clickY = (e.clientY - rect.top) * scaleY;
-
-    // 1. Check if clicking a package to select it
-    for (const pkg of this.packageManager.packages) {
-      if (CollisionSystem.pointInCircle(clickX, clickY, pkg.x, pkg.y, pkg.radius + 8)) {
-        this.selectedPackageId = pkg.id;
-        this.controls.mouseTarget = null;
-        this.audio.playPickup();
-        this.tutorialManager.onPackageSelectedOrPickedUp();
-        return;
-      }
+  _getTargetPoint() {
+    if (this.player.cargo.length > 0) {
+      const cust = this.customers.find((c) => c.id === this.player.cargo[0].customerId);
+      if (cust) return { x: cust.x, y: cust.y };
     }
-
-    // 2. If a package is selected, check if clicking a sorting/delivery station
-    if (this.selectedPackageId) {
-      const selectedPkg = this.packageManager.packages.find(
-        (p) => p.id === this.selectedPackageId
-      );
-
-      for (const zone of this.zones) {
-        const insideZone = CollisionSystem.pointInRect(clickX, clickY, zone);
-
-        if (insideZone && selectedPkg) {
-          this.controls.mouseTarget = null;
-          if (this.hazardManager.isZoneBlocked(zone.id)) {
-            this.audio.playExpired();
-            this._spawnParticles(clickX, clickY, '#f59e0b', 10);
-            return;
-          }
-          const result = this.routeManager.validateAndAssign(selectedPkg, zone);
-          if (result.valid) {
-            // Valid assignment
-            const idx = this.packageManager.packages.indexOf(selectedPkg);
-            if (idx !== -1) this.packageManager.packages.splice(idx, 1);
-            this.selectedPackageId = null;
-            this.scoreManager.recordDelivery(100, selectedPkg.priority);
-            this.audio.playDropoff();
-            this._spawnParticles(zone.x + zone.width / 2, zone.y + zone.height / 2, zone.color, 14);
-            this.tutorialManager.onPackageDelivered(this.scoreManager.delivered);
-            this._updateHud();
-
-            const level = this.levelManager.getCurrentLevel();
-            if (this.scoreManager.delivered >= level.targetDeliveries) {
-              this._onLevelComplete();
-            }
-          } else {
-            // Invalid assignment: prevent, track, and show red feedback
-            this.scoreManager.recordIncorrect();
-            this.audio.playExpired();
-            this._spawnParticles(clickX, clickY, '#ef4444', 10);
-
-            if (this.scoreManager.incorrectAssignments >= this.maxMistakes) {
-              this.isRunning = false;
-              this._updateHud();
-              this.ui.showOverlay(
-                'Too Many Mistakes!',
-                `You made ${this.scoreManager.incorrectAssignments} incorrect route assignments. Final score: ${this.scoreManager.score}.`,
-                'Try Again',
-                true
-              );
-            }
-          }
-          return;
-        }
-      }
-
-      // Clicked elsewhere: deselect package
-      this.selectedPackageId = null;
+    const waiting = this.orders.find((o) => o.status === 'WAITING_PICKUP');
+    if (waiting) {
+      const rest = this.restaurants.find((r) => r.id === waiting.restaurantId);
+      if (rest) return { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 };
     }
+    return null;
   }
 
   _getRenderState() {
     return {
-      hub: this.levelManager.getCurrentLevel().hub,
-      levelId: this.levelManager.getCurrentLevel().id,
-      belts: this.conveyorSystem.belts,
-      zones: this.zones,
-      obstacles: this.obstacles,
-      packages: this.packageManager.packages,
-      player: this.player,
-      particles: this.particles,
+      level: this.levelManager.getCurrentLevel(),
+      camera: this.camera,
       time: this.elapsedTime,
-      mouseTarget: this.controls.mouseTarget,
-      selectedPackageId: this.selectedPackageId,
-      confirmation: this.routeManager.confirmation,
-      tutorialBanner: this.isRunning ? this.tutorialManager.getBanner() : null,
-      hazard: this.isRunning ? this.hazardManager.getState() : null,
+      player: this.player,
+      restaurants: this.restaurants,
+      customers: this.customers,
+      obstacles: this.obstacles,
+      signals: this.signals,
+      orders: this.orders,
+      particles: this.particles,
+      targetPoint: this._getTargetPoint(),
+      confirmation: this.confirmation,
     };
   }
 
   _updateHud() {
     const level = this.levelManager.getCurrentLevel();
-    const totalPackages = this.packageManager.packages.length + this.player.cargo.length;
     const remaining = Math.max(0, level.targetDeliveries - this.scoreManager.delivered);
-    const progressPercent = Math.min(
-      100,
-      Math.round((this.scoreManager.delivered / level.targetDeliveries) * 100)
-    );
+    const progressPercent = Math.min(100, Math.round((this.scoreManager.delivered / level.targetDeliveries) * 100));
 
-    const hazard = this.hazardManager.getState();
-    let hazardText = 'Clear';
-    let hazardClass = 'status-clear';
-    if (hazard) {
-      hazardText = hazard.phase === 'WARNING' ? 'Warning' : 'Active!';
-      hazardClass = hazard.phase === 'WARNING' ? 'status-warning' : 'status-active';
+    let destinationText = 'Pick up an order';
+    if (this.player.cargo.length > 0) {
+      const o = this.player.cargo[0];
+      destinationText = `${o.icon} → ${o.customerName}`;
+    } else if (this.orders.length > 0) {
+      const o = this.orders[0];
+      destinationText = `Go to ${o.restaurantName}`;
     }
 
     this.ui.updateHud({
       level: `${this.levelManager.levelIndex + 1} / ${this.levelManager.getTotalLevels()}`,
-      objective: `Objective: Deliver ${remaining} more`,
+      objective: `Deliver ${remaining} more`,
       score: this.scoreManager.score,
-      totalPackages,
+      coins: this.levelManager.coins,
+      ordersCount: this.orders.length,
       delivered: `${this.scoreManager.delivered} / ${level.targetDeliveries}`,
       progressPercent,
-      cargo:
-        this.player.cargo.length === 0
-          ? 'Empty'
-          : this.player.cargo.map((c) => c.label).join(', '),
-      hazardText,
-      hazardClass,
+      speedKmh: Math.round(this.player.speed * 0.25),
+      destination: destinationText,
       time: `${this.timerManager.getRemainingSeconds()}s`,
     });
   }

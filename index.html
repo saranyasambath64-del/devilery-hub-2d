@@ -3,121 +3,149 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Delivery Hub — 2D Logistics Simulation</title>
+  <title>Delivery Hub — 2D Food Delivery Simulation</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app">
     <header class="hud-bar">
       <div class="hud-brand">
-        <span class="brand-icon">📦</span>
+        <span class="brand-icon">🍔</span>
         <div>
           <h1>Delivery Hub</h1>
-          <div id="hud-objective" class="hud-objective">Objective: Deliver 6 packages</div>
+          <div id="hud-objective" class="hud-objective">Deliver 3 more</div>
         </div>
       </div>
       <div class="hud-stats">
-        <div class="stat-pill">
-          <span class="stat-label">Level</span>
-          <span id="hud-level" class="stat-value">1 / 2</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">Score</span>
-          <span id="hud-score" class="stat-value">0</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">Packages</span>
-          <span id="hud-total-packages" class="stat-value">0</span>
-        </div>
+        <div class="stat-pill"><span class="stat-label">Level</span><span id="hud-level" class="stat-value">1 / 5</span></div>
+        <div class="stat-pill"><span class="stat-label">Score</span><span id="hud-score" class="stat-value">0</span></div>
+        <div class="stat-pill"><span class="stat-label">Coins</span><span id="hud-coins" class="stat-value">🪙 0</span></div>
+        <div class="stat-pill"><span class="stat-label">Orders</span><span id="hud-orders" class="stat-value">0</span></div>
         <div class="stat-pill progress-pill">
           <div class="progress-header">
             <span class="stat-label">Progress</span>
-            <span id="hud-delivered" class="stat-value">0 / 6</span>
+            <span id="hud-delivered" class="stat-value">0 / 3</span>
           </div>
-          <div class="progress-track">
-            <div id="hud-progress-fill" class="progress-fill" style="width: 0%"></div>
-          </div>
+          <div class="progress-track"><div id="hud-progress-fill" class="progress-fill" style="width: 0%"></div></div>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">Cargo</span>
-          <span id="hud-cargo" class="stat-value">Empty</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">Hazard</span>
-          <span id="hud-hazard" class="stat-value status-clear">Clear</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">Time</span>
-          <span id="hud-time" class="stat-value">65s</span>
-        </div>
+        <div class="stat-pill"><span class="stat-label">Dest</span><span id="hud-destination" class="stat-value">Pick up an order</span></div>
+        <div class="stat-pill"><span class="stat-label">Speed</span><span id="hud-speed" class="stat-value">0 km/h</span></div>
+        <div class="stat-pill"><span class="stat-label">Time</span><span id="hud-time" class="stat-value">90s</span></div>
       </div>
       <div class="hud-controls">
-        <button id="btn-mute" class="icon-btn" title="Toggle Sound">🔊</button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Music">🎵</button>
         <button id="btn-pause" class="icon-btn" title="Pause Game">⏸️</button>
       </div>
     </header>
 
-    <main class="canvas-wrapper">
-      <canvas id="game-canvas" width="960" height="600"></canvas>
+    <div class="game-layout">
+      <main class="canvas-wrapper">
+        <canvas id="game-canvas" width="960" height="600"></canvas>
 
-      <!-- Start / Menu / Level / Game Over Overlay -->
-      <div id="overlay" class="overlay">
-        <div class="overlay-card" id="menu-main">
-          <div class="title-badge">2D LOGISTICS SIMULATION</div>
-          <h2 id="overlay-title" class="game-title">DELIVERY HUB</h2>
-          <p id="overlay-subtitle">
-            Sort, load, and dispatch packages across the warehouse before time runs out.
-          </p>
-          <div class="menu-buttons">
-            <button id="btn-start" class="primary-btn">Start Game</button>
-            <button id="btn-instructions" class="secondary-btn">Instructions</button>
-            <button id="btn-sound-settings" class="secondary-btn">Sound Settings</button>
-            <button id="btn-exit" class="ghost-btn">Exit</button>
-            <button id="btn-restart" class="secondary-btn hidden">Restart</button>
-            <button id="btn-main-menu" class="ghost-btn hidden">Main Menu</button>
-          </div>
-        </div>
+        <!-- Floating Deliver Button when near matching customer -->
+        <button id="btn-deliver" class="deliver-btn hidden">📦 Deliver Food (E)</button>
 
-        <!-- Instructions Panel -->
-        <div class="overlay-card hidden" id="menu-instructions">
-          <h2>How to Play</h2>
-          <div class="overlay-details">
-            <div class="control-hint"><span>Drive (Keyboard):</span> <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd></span></div>
-            <div class="control-hint"><span>Drive (Mouse):</span> <span>Click or Drag on Canvas</span></div>
-            <div class="control-hint"><span>Pickup / Dropoff:</span> <span>Automatic on contact</span></div>
-            <div class="control-hint"><span>Pause Game:</span> <span><kbd>P</kbd> or <kbd>Esc</kbd></span></div>
-          </div>
-          <p class="tip-text">
-            Pick up color-coded packages from the central <strong>Sorting Hub</strong> and deliver them to matching <strong>N, E, S, W</strong> stations before their urgency ring expires!
-          </p>
-          <button id="btn-back-instructions" class="primary-btn">Back to Menu</button>
-        </div>
-
-        <!-- Sound Settings Panel -->
-        <div class="overlay-card hidden" id="menu-sound">
-          <h2>Sound Settings</h2>
-          <div class="overlay-details">
-            <div class="control-hint">
-              <span>Master Audio</span>
-              <button id="btn-toggle-sound" class="secondary-btn small-btn">Enabled</button>
-            </div>
-            <div class="control-hint">
-              <span>SFX Volume</span>
-              <input id="volume-slider" type="range" min="0" max="100" value="80" />
+        <!-- Homepage / Menus / Level Complete / Game Over Overlay -->
+        <div id="overlay" class="overlay">
+          <div class="overlay-card" id="menu-main">
+            <div class="title-badge">2D FOOD DELIVERY SIMULATION</div>
+            <h2 id="overlay-title" class="game-title">DELIVERY HUB</h2>
+            <p id="overlay-subtitle">Pick up hot food orders from city restaurants and deliver them to waiting customers!</p>
+            <div class="menu-buttons">
+              <button id="btn-start" class="primary-btn">Play Game</button>
+              <button id="btn-levels" class="secondary-btn">Level Selection</button>
+              <button id="btn-instructions" class="secondary-btn">How to Play</button>
+              <button id="btn-settings" class="secondary-btn">Settings</button>
+              <button id="btn-restart" class="secondary-btn hidden">Restart Level</button>
+              <button id="btn-main-menu" class="ghost-btn hidden">Main Menu</button>
             </div>
           </div>
-          <button id="btn-back-sound" class="primary-btn">Back to Menu</button>
-        </div>
-      </div>
-    </main>
 
-    <footer class="footer-bar">
-      <span>Level 1: Suburban Hub</span>
-      <span>•</span>
-      <span>Level 2: Downtown Rush</span>
-      <span>•</span>
-      <span>HTML5 Canvas 2D Simulation</span>
-    </footer>
+          <!-- Level Selection Panel -->
+          <div class="overlay-card hidden" id="menu-levels">
+            <h2>Select Level</h2>
+            <div id="level-list" class="level-list"></div>
+            <button id="btn-back-levels" class="primary-btn">Back to Menu</button>
+          </div>
+
+          <!-- How to Play Panel -->
+          <div class="overlay-card hidden" id="menu-instructions">
+            <h2>How to Play</h2>
+            <ol class="how-to-list">
+              <li><strong>Start the game</strong> and select an unlocked level.</li>
+              <li><strong>Visit the restaurant</strong> (glowing sign) to collect a food order.</li>
+              <li><strong>Check the mini-map</strong> on the right for the highlighted route.</li>
+              <li><strong>Follow the road</strong> using <kbd>WASD</kbd>/<kbd>Arrows</kbd>, mouse, or the Vehicle Panel.</li>
+              <li><strong>Reach the customer</strong> and press <strong>Deliver Food</strong> (or <kbd>E</kbd>).</li>
+              <li><strong>Earn points &amp; coins</strong> to unlock all 5 levels!</li>
+            </ol>
+            <button id="btn-back-instructions" class="primary-btn">Back to Menu</button>
+          </div>
+
+          <!-- Settings Panel -->
+          <div class="overlay-card hidden" id="menu-settings">
+            <h2>Settings</h2>
+            <div class="overlay-details">
+              <div class="control-hint">
+                <span>Background Music</span>
+                <button id="btn-toggle-music" class="secondary-btn small-btn">ON</button>
+              </div>
+              <div class="control-hint">
+                <span>Sound Effects</span>
+                <button id="btn-toggle-sfx" class="secondary-btn small-btn">ON</button>
+              </div>
+              <div class="control-hint">
+                <span>Master Volume</span>
+                <input id="volume-slider" type="range" min="0" max="100" value="80" />
+              </div>
+              <div class="control-hint">
+                <span>Vehicle Skin</span>
+                <select id="skin-select">
+                  <option value="classic">Classic Van</option>
+                  <option value="turbo">Turbo Red</option>
+                  <option value="eco">Eco Green</option>
+                  <option value="night">Night Shadow</option>
+                </select>
+              </div>
+              <div class="control-hint">
+                <span>Fuel Mechanic</span>
+                <button id="btn-toggle-fuel" class="secondary-btn small-btn">OFF</button>
+              </div>
+            </div>
+            <button id="btn-back-settings" class="primary-btn">Back to Menu</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Side Panel: Mini-Map & Vehicle Control Panel -->
+      <aside class="side-panel">
+        <div class="panel-box">
+          <h3>🗺️ Live Mini-Map</h3>
+          <canvas id="minimap-canvas" width="220" height="140"></canvas>
+        </div>
+
+        <div class="panel-box">
+          <h3>🚚 Vehicle Controls</h3>
+          <div class="dpad">
+            <div></div>
+            <button id="ctrl-up" class="ctrl-btn">▲</button>
+            <div></div>
+            <button id="ctrl-left" class="ctrl-btn">◀</button>
+            <button id="ctrl-down" class="ctrl-btn">▼</button>
+            <button id="ctrl-right" class="ctrl-btn">▶</button>
+          </div>
+          <div class="action-row">
+            <button id="ctrl-accel" class="ctrl-btn accel-btn">ACCEL</button>
+            <button id="ctrl-brake" class="ctrl-btn brake-btn">BRAKE</button>
+            <button id="ctrl-horn" class="ctrl-btn horn-btn">📢</button>
+          </div>
+          <div class="speed-slider-row">
+            <label for="speed-slider">Max Speed</label>
+            <input id="speed-slider" type="range" min="160" max="360" value="260" />
+          </div>
+        </div>
+      </aside>
+    </div>
   </div>
 
   <script type="module" src="game.js"></script>

@@ -1,25 +1,35 @@
 import { GameEngine } from './scripts/engine.js';
+import { LEVELS } from './scripts/levels.js';
 
 const canvas = document.getElementById('game-canvas');
+const minimapCanvas = document.getElementById('minimap-canvas');
 const overlay = document.getElementById('overlay');
 const menuMain = document.getElementById('menu-main');
+const menuLevels = document.getElementById('menu-levels');
 const menuInstructions = document.getElementById('menu-instructions');
-const menuSound = document.getElementById('menu-sound');
+const menuSettings = document.getElementById('menu-settings');
 
 const overlayTitle = document.getElementById('overlay-title');
 const overlaySubtitle = document.getElementById('overlay-subtitle');
+const levelListEl = document.getElementById('level-list');
 
 const btnStart = document.getElementById('btn-start');
+const btnLevels = document.getElementById('btn-levels');
 const btnInstructions = document.getElementById('btn-instructions');
-const btnSoundSettings = document.getElementById('btn-sound-settings');
-const btnExit = document.getElementById('btn-exit');
+const btnSettings = document.getElementById('btn-settings');
 const btnRestart = document.getElementById('btn-restart');
 const btnMainMenu = document.getElementById('btn-main-menu');
+const btnDeliver = document.getElementById('btn-deliver');
 
+const btnBackLevels = document.getElementById('btn-back-levels');
 const btnBackInstructions = document.getElementById('btn-back-instructions');
-const btnBackSound = document.getElementById('btn-back-sound');
-const btnToggleSound = document.getElementById('btn-toggle-sound');
+const btnBackSettings = document.getElementById('btn-back-settings');
+
+const btnToggleMusic = document.getElementById('btn-toggle-music');
+const btnToggleSfx = document.getElementById('btn-toggle-sfx');
 const volumeSlider = document.getElementById('volume-slider');
+const skinSelect = document.getElementById('skin-select');
+const btnToggleFuel = document.getElementById('btn-toggle-fuel');
 
 const btnPause = document.getElementById('btn-pause');
 const btnMute = document.getElementById('btn-mute');
@@ -27,31 +37,30 @@ const btnMute = document.getElementById('btn-mute');
 const hudLevel = document.getElementById('hud-level');
 const hudObjective = document.getElementById('hud-objective');
 const hudScore = document.getElementById('hud-score');
-const hudTotalPackages = document.getElementById('hud-total-packages');
+const hudCoins = document.getElementById('hud-coins');
+const hudOrders = document.getElementById('hud-orders');
 const hudDelivered = document.getElementById('hud-delivered');
 const hudProgressFill = document.getElementById('hud-progress-fill');
-const hudCargo = document.getElementById('hud-cargo');
-const hudHazard = document.getElementById('hud-hazard');
+const hudDestination = document.getElementById('hud-destination');
+const hudSpeed = document.getElementById('hud-speed');
 const hudTime = document.getElementById('hud-time');
 
 function showPanel(panel) {
-  menuMain.classList.add('hidden');
-  menuInstructions.classList.add('hidden');
-  menuSound.classList.add('hidden');
+  [menuMain, menuLevels, menuInstructions, menuSettings].forEach((p) => p.classList.add('hidden'));
   panel.classList.remove('hidden');
 }
 
 const ui = {
-  updateHud({ level, objective, score, totalPackages, delivered, progressPercent, cargo, hazardText, hazardClass, time }) {
+  updateHud({ level, objective, score, coins, ordersCount, delivered, progressPercent, speedKmh, destination, time }) {
     hudLevel.textContent = level;
     hudObjective.textContent = objective;
     hudScore.textContent = score;
-    hudTotalPackages.textContent = totalPackages;
+    hudCoins.textContent = `🪙 ${coins}`;
+    hudOrders.textContent = ordersCount;
     hudDelivered.textContent = delivered;
     hudProgressFill.style.width = `${progressPercent}%`;
-    hudCargo.textContent = cargo;
-    hudHazard.textContent = hazardText;
-    hudHazard.className = `stat-value ${hazardClass}`;
+    hudDestination.textContent = destination;
+    hudSpeed.textContent = `${speedKmh} km/h`;
     hudTime.textContent = time;
   },
   showOverlay(title, subtitle, primaryLabel, isRestart, showMainMenu = false) {
@@ -64,16 +73,54 @@ const ui = {
     showPanel(menuMain);
     overlay.classList.remove('hidden');
   },
+  showMenu() {
+    this.showOverlay(
+      'DELIVERY HUB',
+      'Pick up hot food orders from city restaurants and deliver them to waiting customers!',
+      'Play Game',
+      false,
+      false
+    );
+  },
   hideOverlay() {
     overlay.classList.add('hidden');
   },
+  setDeliverButtonVisible(visible, info) {
+    btnDeliver.classList.toggle('hidden', !visible);
+    if (visible && info) {
+      btnDeliver.textContent = `📦 Deliver ${info.order.icon} to ${info.customer.name} (E)`;
+    }
+  },
 };
 
-const engine = new GameEngine(canvas, ui);
+const engine = new GameEngine(canvas, minimapCanvas, ui);
+skinSelect.value = engine.levelManager.selectedSkin;
+btnToggleFuel.textContent = engine.levelManager.fuelEnabled ? 'ON' : 'OFF';
+
+function renderLevelList() {
+  levelListEl.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const unlocked = lvl.id <= engine.levelManager.unlockedLevel;
+    const row = document.createElement('div');
+    row.className = 'level-item';
+    row.innerHTML = `<span>${lvl.name}</span>`;
+    const btn = document.createElement('button');
+    btn.className = unlocked ? 'primary-btn small-btn' : 'ghost-btn small-btn';
+    btn.textContent = unlocked ? 'Play' : '🔒 Locked';
+    btn.disabled = !unlocked;
+    if (unlocked) {
+      btn.addEventListener('click', () => {
+        engine.audio.playButtonClick();
+        engine.start(idx);
+      });
+    }
+    row.appendChild(btn);
+    levelListEl.appendChild(row);
+  });
+}
 
 btnStart.addEventListener('click', () => {
   engine.audio.playButtonClick();
-  engine.audio.startMusic();
   if (btnStart.dataset.action === 'restart') {
     engine.restartGame();
   } else if (engine.isPaused) {
@@ -83,56 +130,72 @@ btnStart.addEventListener('click', () => {
   }
 });
 
-btnInstructions.addEventListener('click', () => {
-  showPanel(menuInstructions);
+btnLevels.addEventListener('click', () => {
+  engine.audio.playButtonClick();
+  renderLevelList();
+  showPanel(menuLevels);
+});
+btnBackLevels.addEventListener('click', () => { engine.audio.playButtonClick(); showPanel(menuMain); });
+
+btnInstructions.addEventListener('click', () => { engine.audio.playButtonClick(); showPanel(menuInstructions); });
+btnBackInstructions.addEventListener('click', () => { engine.audio.playButtonClick(); showPanel(menuMain); });
+
+btnSettings.addEventListener('click', () => { engine.audio.playButtonClick(); showPanel(menuSettings); });
+btnBackSettings.addEventListener('click', () => { engine.audio.playButtonClick(); showPanel(menuMain); });
+
+btnToggleMusic.addEventListener('click', () => {
+  const on = engine.audio.toggleMusic();
+  btnToggleMusic.textContent = on ? 'ON' : 'OFF';
+  btnMute.textContent = on ? '🎵' : '🔇';
 });
 
-btnBackInstructions.addEventListener('click', () => {
-  showPanel(menuMain);
-});
-
-btnSoundSettings.addEventListener('click', () => {
-  showPanel(menuSound);
-});
-
-btnBackSound.addEventListener('click', () => {
-  showPanel(menuMain);
-});
-
-btnToggleSound.addEventListener('click', () => {
-  const muted = engine.toggleMute();
-  btnToggleSound.textContent = muted ? 'Muted' : 'Enabled';
-  btnMute.textContent = muted ? '🔇' : '🔊';
+btnToggleSfx.addEventListener('click', () => {
+  const on = engine.audio.toggleSfx();
+  btnToggleSfx.textContent = on ? 'ON' : 'OFF';
 });
 
 volumeSlider.addEventListener('input', (e) => {
-  engine.setVolume(Number(e.target.value) / 100);
+  engine.audio.setVolume(Number(e.target.value) / 100);
 });
 
-btnExit.addEventListener('click', () => {
-  overlayTitle.textContent = 'SESSION ENDED';
-  overlaySubtitle.textContent = 'Thanks for playing Delivery Hub! You can close this tab or return to the menu.';
-  btnStart.textContent = 'Return to Menu';
-  btnStart.dataset.action = 'restart';
-  btnRestart.classList.add('hidden');
+skinSelect.addEventListener('change', (e) => {
+  engine.setSkin(e.target.value);
 });
 
-btnRestart.addEventListener('click', () => {
-  engine.audio.playButtonClick();
-  engine.restartGame();
+btnToggleFuel.addEventListener('click', () => {
+  engine.levelManager.fuelEnabled = !engine.levelManager.fuelEnabled;
+  engine.levelManager.saveProgress();
+  btnToggleFuel.textContent = engine.levelManager.fuelEnabled ? 'ON' : 'OFF';
 });
 
-btnMainMenu.addEventListener('click', () => {
-  engine.audio.playButtonClick();
-  engine.returnToMenu();
-});
-
-btnPause.addEventListener('click', () => {
-  engine.togglePause();
-});
-
+btnRestart.addEventListener('click', () => { engine.audio.playButtonClick(); engine.restartGame(); });
+btnMainMenu.addEventListener('click', () => { engine.audio.playButtonClick(); engine.returnToMenu(); });
+btnPause.addEventListener('click', () => { engine.audio.playButtonClick(); engine.togglePause(); });
 btnMute.addEventListener('click', () => {
-  const muted = engine.toggleMute();
-  btnMute.textContent = muted ? '🔇' : '🔊';
-  btnToggleSound.textContent = muted ? 'Muted' : 'Enabled';
+  const on = engine.audio.toggleMusic();
+  btnMute.textContent = on ? '🎵' : '🔇';
+  btnToggleMusic.textContent = on ? 'ON' : 'OFF';
 });
+btnDeliver.addEventListener('click', () => engine.deliverToNearbyCustomer());
+
+// On-screen Vehicle Control Panel bindings
+function bindHoldControl(id, controlName) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const start = (e) => { e.preventDefault(); engine.controls.setVirtualInput(controlName, true); };
+  const end = (e) => { e.preventDefault(); engine.controls.setVirtualInput(controlName, false); };
+  el.addEventListener('mousedown', start);
+  el.addEventListener('touchstart', start);
+  window.addEventListener('mouseup', end);
+  window.addEventListener('touchend', end);
+}
+
+bindHoldControl('ctrl-up', 'up');
+bindHoldControl('ctrl-down', 'down');
+bindHoldControl('ctrl-left', 'left');
+bindHoldControl('ctrl-right', 'right');
+bindHoldControl('ctrl-accel', 'accel');
+bindHoldControl('ctrl-brake', 'brake');
+
+document.getElementById('ctrl-horn').addEventListener('click', () => engine.audio.playHorn());
+document.getElementById('speed-slider').addEventListener('input', (e) => engine.setMaxSpeed(Number(e.target.value)));

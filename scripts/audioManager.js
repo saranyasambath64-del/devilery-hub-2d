@@ -1,18 +1,18 @@
 export class AudioManager {
   constructor() {
     this.ctx = null;
-    this.muted = false;
+    this.musicEnabled = true;
+    this.sfxEnabled = true;
     this.volumeScale = 0.8;
     this.musicTimer = null;
     this.musicStep = 0;
+    this.isIntense = false;
   }
 
   _ensureContext() {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-      }
+      if (AudioCtx) this.ctx = new AudioCtx();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -23,20 +23,40 @@ export class AudioManager {
     this.volumeScale = Math.max(0, Math.min(1, value));
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
-    return this.muted;
+  toggleMusic() {
+    this.musicEnabled = !this.musicEnabled;
+    return this.musicEnabled;
+  }
+
+  toggleSfx() {
+    this.sfxEnabled = !this.sfxEnabled;
+    return this.sfxEnabled;
+  }
+
+  setIntensity(intense) {
+    if (this.isIntense === intense) return;
+    this.isIntense = intense;
+    if (this.musicTimer) {
+      this.stopMusic();
+      this.startMusic();
+    }
   }
 
   startMusic() {
     if (this.musicTimer) return;
-    const notes = [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 349.23];
+    // Thriller-style suspenseful bassline + pulse
+    const bassNotes = [110.0, 110.0, 130.81, 116.54, 110.0, 146.83, 130.81, 98.0];
+    const intervalMs = this.isIntense ? 240 : 380;
+
     this.musicTimer = setInterval(() => {
-      if (this.muted) return;
-      const freq = notes[this.musicStep % notes.length];
-      this.playTone(freq, 0.28, 'sine', 0.035);
+      if (!this.musicEnabled) return;
+      const freq = bassNotes[this.musicStep % bassNotes.length];
+      this._playRawTone(freq, 0.22, 'sawtooth', 0.032, true);
+      if (this.isIntense && this.musicStep % 2 === 0) {
+        this._playRawTone(freq * 2, 0.1, 'triangle', 0.025, true);
+      }
       this.musicStep += 1;
-    }, 450);
+    }, intervalMs);
   }
 
   stopMusic() {
@@ -46,8 +66,9 @@ export class AudioManager {
     }
   }
 
-  playTone(freq, duration = 0.12, type = 'sine', volume = 0.12) {
-    if (this.muted) return;
+  _playRawTone(freq, duration, type, volume, isMusic = false) {
+    if (isMusic && !this.musicEnabled) return;
+    if (!isMusic && !this.sfxEnabled) return;
     this._ensureContext();
     if (!this.ctx) return;
 
@@ -63,40 +84,48 @@ export class AudioManager {
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
-
       osc.start();
       osc.stop(this.ctx.currentTime + duration);
     } catch {
-      // Ensure audio errors never interrupt gameplay
+      // Never interrupt gameplay
     }
   }
 
   playButtonClick() {
-    this.playTone(640, 0.05, 'sine', 0.08);
+    this._playRawTone(660, 0.05, 'sine', 0.08);
   }
 
   playPickup() {
-    this.playTone(520, 0.08, 'triangle', 0.12);
-    setTimeout(() => this.playTone(680, 0.1, 'triangle', 0.12), 55);
+    this._playRawTone(523, 0.08, 'triangle', 0.12);
+    setTimeout(() => this._playRawTone(659, 0.1, 'triangle', 0.12), 55);
   }
 
-  playDropoff() {
-    this.playTone(587, 0.08, 'sine', 0.14);
-    setTimeout(() => this.playTone(880, 0.14, 'sine', 0.14), 60);
+  playDelivery() {
+    this._playRawTone(587, 0.08, 'sine', 0.14);
+    setTimeout(() => this._playRawTone(880, 0.16, 'sine', 0.14), 60);
   }
 
-  playHazardWarning() {
-    this.playTone(440, 0.1, 'square', 0.07);
-    setTimeout(() => this.playTone(440, 0.1, 'square', 0.07), 140);
+  playHorn() {
+    this._playRawTone(340, 0.14, 'sawtooth', 0.09);
+    this._playRawTone(425, 0.14, 'sawtooth', 0.07);
+  }
+
+  playBrake() {
+    this._playRawTone(160, 0.08, 'sawtooth', 0.05);
+  }
+
+  playTrafficWarning() {
+    this._playRawTone(480, 0.09, 'square', 0.06);
   }
 
   playLevelComplete() {
     [523, 659, 784, 1046].forEach((freq, idx) => {
-      setTimeout(() => this.playTone(freq, 0.16, 'triangle', 0.13), idx * 90);
+      setTimeout(() => this._playRawTone(freq, 0.16, 'triangle', 0.13), idx * 90);
     });
   }
 
-  playExpired() {
-    this.playTone(220, 0.18, 'sawtooth', 0.09);
+  playFail() {
+    this._playRawTone(220, 0.18, 'sawtooth', 0.1);
+    setTimeout(() => this._playRawTone(165, 0.25, 'sawtooth', 0.1), 160);
   }
 }
