@@ -2,6 +2,11 @@ export class AudioManager {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.volumeScale = 0.8;
+  }
+
+  setVolume(value) {
+    this.volumeScale = Math.max(0, Math.min(1, value));
   }
 
   _ensureContext() {
@@ -31,7 +36,8 @@ export class AudioManager {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
 
-    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+    const scaledVolume = volume * this.volumeScale;
+    gain.gain.setValueAtTime(scaledVolume, this.ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
 
     osc.connect(gain);

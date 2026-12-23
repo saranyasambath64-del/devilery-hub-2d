@@ -42,7 +42,17 @@ export class GameEngine {
     });
 
     this.loadLevel(0);
-    this.renderer.render(this._getRenderState());
+    this._startIdleLoop();
+  }
+
+  _startIdleLoop() {
+    const animateIdle = (ts) => {
+      if (this.isRunning) return;
+      this.elapsedTime = ts / 1000;
+      this.renderer.render(this._getRenderState());
+      requestAnimationFrame(animateIdle);
+    };
+    requestAnimationFrame(animateIdle);
   }
 
   loadLevel(index) {
@@ -89,6 +99,10 @@ export class GameEngine {
 
   toggleMute() {
     return this.audio.toggleMute();
+  }
+
+  setVolume(value) {
+    this.audio.setVolume(value);
   }
 
   _loop(timestamp) {

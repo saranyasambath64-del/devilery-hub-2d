@@ -44,22 +44,52 @@
     <main class="canvas-wrapper">
       <canvas id="game-canvas" width="960" height="600"></canvas>
 
-      <!-- Start / Level / Game Over Overlay -->
+      <!-- Start / Menu / Level / Game Over Overlay -->
       <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <h2 id="overlay-title">Delivery Hub</h2>
+        <div class="overlay-card" id="menu-main">
+          <div class="title-badge">2D LOGISTICS SIMULATION</div>
+          <h2 id="overlay-title" class="game-title">DELIVERY HUB</h2>
           <p id="overlay-subtitle">
-            Pick up packages from the central Hub and deliver them to matching colored zones before time runs out!
+            Sort, load, and dispatch packages across the warehouse before time runs out.
           </p>
-          <div id="overlay-details" class="overlay-details">
-            <div class="control-hint"><span>Move:</span> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrow Keys</kbd></div>
-            <div class="control-hint"><span>Pickup / Dropoff:</span> Automatic on contact (or <kbd>Space</kbd>)</div>
-            <div class="control-hint"><span>Pause:</span> <kbd>P</kbd> or <kbd>Esc</kbd></div>
-          </div>
-          <div class="overlay-actions">
-            <button id="btn-start" class="primary-btn">Start Level 1</button>
+          <div class="menu-buttons">
+            <button id="btn-start" class="primary-btn">Start Game</button>
+            <button id="btn-instructions" class="secondary-btn">Instructions</button>
+            <button id="btn-sound-settings" class="secondary-btn">Sound Settings</button>
+            <button id="btn-exit" class="ghost-btn">Exit</button>
             <button id="btn-restart" class="secondary-btn hidden">Restart</button>
           </div>
+        </div>
+
+        <!-- Instructions Panel -->
+        <div class="overlay-card hidden" id="menu-instructions">
+          <h2>How to Play</h2>
+          <div class="overlay-details">
+            <div class="control-hint"><span>Drive (Keyboard):</span> <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd></span></div>
+            <div class="control-hint"><span>Drive (Mouse):</span> <span>Click or Drag on Canvas</span></div>
+            <div class="control-hint"><span>Pickup / Dropoff:</span> <span>Automatic on contact</span></div>
+            <div class="control-hint"><span>Pause Game:</span> <span><kbd>P</kbd> or <kbd>Esc</kbd></span></div>
+          </div>
+          <p class="tip-text">
+            Pick up color-coded packages from the central <strong>Sorting Hub</strong> and deliver them to matching <strong>N, E, S, W</strong> stations before their urgency ring expires!
+          </p>
+          <button id="btn-back-instructions" class="primary-btn">Back to Menu</button>
+        </div>
+
+        <!-- Sound Settings Panel -->
+        <div class="overlay-card hidden" id="menu-sound">
+          <h2>Sound Settings</h2>
+          <div class="overlay-details">
+            <div class="control-hint">
+              <span>Master Audio</span>
+              <button id="btn-toggle-sound" class="secondary-btn small-btn">Enabled</button>
+            </div>
+            <div class="control-hint">
+              <span>SFX Volume</span>
+              <input id="volume-slider" type="range" min="0" max="100" value="80" />
+            </div>
+          </div>
+          <button id="btn-back-sound" class="primary-btn">Back to Menu</button>
         </div>
       </div>
     </main>
