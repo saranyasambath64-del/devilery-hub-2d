@@ -76,16 +76,16 @@ export class Renderer {
 
   _drawTruckParkingAreas(ctx) {
     const bays = [
-      { x: 26, y: 24, w: 96, h: 48, label: 'BAY 1' },
-      { x: this.width - 122, y: 24, w: 96, h: 48, label: 'BAY 2' },
-      { x: 26, y: this.height - 72, w: 96, h: 48, label: 'BAY 3' },
-      { x: this.width - 122, y: this.height - 72, w: 96, h: 48, label: 'BAY 4' },
+      { x: 26, y: 24, w: 96, h: 48, label: 'TRUCK N', color: '#22c55e' },
+      { x: this.width - 122, y: 24, w: 96, h: 48, label: 'TRUCK E', color: '#f59e0b' },
+      { x: 26, y: this.height - 72, w: 96, h: 48, label: 'TRUCK S', color: '#ec4899' },
+      { x: this.width - 122, y: this.height - 72, w: 96, h: 48, label: 'TRUCK W', color: '#a855f7' },
     ];
 
     for (const bay of bays) {
       ctx.save();
       ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
-      ctx.strokeStyle = '#fbbf24';
+      ctx.strokeStyle = bay.color;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
@@ -94,10 +94,10 @@ export class Renderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Parked delivery truck sprite
-      Sprites.drawParkedTruck(ctx, bay.x, bay.y, bay.w, bay.h, '#38bdf8');
+      // Parked delivery truck sprite with destination color
+      Sprites.drawParkedTruck(ctx, bay.x, bay.y, bay.w, bay.h, bay.color);
 
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
+      ctx.fillStyle = bay.color;
       ctx.font = 'bold 9px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(bay.label, bay.x + bay.w / 2, bay.y + bay.h - 4);

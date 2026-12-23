@@ -284,7 +284,8 @@ export class GameEngine {
               this._onLevelComplete();
             }
           } else {
-            // Invalid assignment: prevent and show red feedback
+            // Invalid assignment: prevent, track, and show red feedback
+            this.scoreManager.recordIncorrect();
             this.audio.playExpired();
             this._spawnParticles(clickX, clickY, '#ef4444', 10);
           }
