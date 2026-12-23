@@ -1,4 +1,5 @@
 import { COLORS } from './constants.js';
+import { Sprites } from './sprites.js';
 
 export class Renderer {
   constructor(ctx, width, height) {
@@ -87,17 +88,10 @@ export class Renderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Parked truck silhouette
-      ctx.fillStyle = '#334155';
-      ctx.beginPath();
-      ctx.roundRect(bay.x + 10, bay.y + 10, 52, 28, 4);
-      ctx.fill();
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.roundRect(bay.x + 64, bay.y + 13, 18, 22, 3);
-      ctx.fill();
+      // Parked delivery truck sprite
+      Sprites.drawParkedTruck(ctx, bay.x, bay.y, bay.w, bay.h, '#38bdf8');
 
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.55)';
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
       ctx.font = 'bold 9px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(bay.label, bay.x + bay.w / 2, bay.y + bay.h - 4);
@@ -116,37 +110,16 @@ export class Renderer {
     ctx.fill();
     ctx.stroke();
 
-    // Conveyor belt track inside Hub
-    const beltX = hub.x + 10;
-    const beltY = hub.y + hub.height / 2 - 11;
-    const beltW = hub.width - 20;
-    const beltH = 22;
+    // Conveyor belt sprite inside Hub
+    Sprites.drawConveyorBelt(ctx, hub.x + 10, hub.y + hub.height / 2 - 11, hub.width - 20, 22, time);
 
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(beltX, beltY, beltW, beltH, 5);
-    ctx.fill();
-    ctx.stroke();
+    // Sorting machines flanking the conveyor
+    Sprites.drawSortingMachine(ctx, hub.x + 22, hub.y + hub.height - 16, time);
+    Sprites.drawSortingMachine(ctx, hub.x + hub.width - 22, hub.y + hub.height - 16, time);
 
-    // Animated conveyor chevrons
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(beltX + 2, beltY + 2, beltW - 4, beltH - 4);
-    ctx.clip();
-
-    const offset = (time * 28) % 16;
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    for (let x = beltX - 16 + offset; x < beltX + beltW; x += 16) {
-      ctx.beginPath();
-      ctx.moveTo(x, beltY + 5);
-      ctx.lineTo(x + 6, beltY + beltH / 2);
-      ctx.lineTo(x, beltY + beltH - 5);
-      ctx.stroke();
-    }
-    ctx.restore();
+    // Warehouse workers stationed at the Sorting Hub
+    Sprites.drawWarehouseWorker(ctx, hub.x - 16, hub.y + hub.height / 2, 0, '#f97316', time, 0);
+    Sprites.drawWarehouseWorker(ctx, hub.x + hub.width + 16, hub.y + hub.height / 2, Math.PI, '#22c55e', time, 1.5);
 
     ctx.fillStyle = COLORS.hubStroke;
     ctx.font = 'bold 11px system-ui, sans-serif';
@@ -166,15 +139,8 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
 
-      // Station header badge
-      ctx.fillStyle = zone.color;
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        `${zone.name} (${zone.label})`,
-        zone.x + zone.width / 2,
-        zone.y + zone.height / 2 + 5
-      );
+      // Destination sign sprite
+      Sprites.drawDestinationSign(ctx, zone);
       ctx.restore();
     }
   }
@@ -200,29 +166,7 @@ export class Renderer {
 
   _drawPackages(ctx, packages) {
     for (const pkg of packages) {
-      ctx.save();
-      ctx.fillStyle = pkg.color;
-      ctx.beginPath();
-      ctx.arc(pkg.x, pkg.y, pkg.radius, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(pkg.label, pkg.x, pkg.y + 0.5);
-
-      const ratio = Math.max(0, pkg.ttl / pkg.maxTtl);
-      ctx.strokeStyle = ratio < 0.3 ? '#ef4444' : '#f8fafc';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(pkg.x, pkg.y, pkg.radius + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
-      ctx.stroke();
-      ctx.restore();
+      Sprites.drawPackage(ctx, pkg);
     }
   }
 
@@ -238,29 +182,7 @@ export class Renderer {
   }
 
   _drawPlayer(ctx, player) {
-    ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
-
-    // Van body
-    ctx.fillStyle = COLORS.playerBody;
-    ctx.beginPath();
-    ctx.roundRect(-player.width / 2, -player.height / 2, player.width, player.height, 5);
-    ctx.fill();
-
-    // Windshield / cab
-    ctx.fillStyle = COLORS.playerCab;
-    ctx.fillRect(player.width / 2 - 10, -player.height / 2 + 3, 7, player.height - 6);
-
-    // Cargo indicator dots on roof
-    player.cargo.forEach((item, idx) => {
-      ctx.fillStyle = item.color;
-      ctx.beginPath();
-      ctx.arc(-6 + idx * 9, 0, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    ctx.restore();
+    Sprites.drawPlayerVan(ctx, player);
   }
 
   _drawParticles(ctx, particles) {
