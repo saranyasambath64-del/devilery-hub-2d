@@ -347,17 +347,32 @@ export class GameEngine {
     const level = this.levelManager.getCurrentLevel();
     const totalPackages = this.packageManager.packages.length + this.player.cargo.length;
     const remaining = Math.max(0, level.targetDeliveries - this.scoreManager.delivered);
+    const progressPercent = Math.min(
+      100,
+      Math.round((this.scoreManager.delivered / level.targetDeliveries) * 100)
+    );
+
+    const hazard = this.hazardManager.getState();
+    let hazardText = 'Clear';
+    let hazardClass = 'status-clear';
+    if (hazard) {
+      hazardText = hazard.phase === 'WARNING' ? 'Warning' : 'Active!';
+      hazardClass = hazard.phase === 'WARNING' ? 'status-warning' : 'status-active';
+    }
 
     this.ui.updateHud({
       level: `${this.levelManager.levelIndex + 1} / ${this.levelManager.getTotalLevels()}`,
+      objective: `Objective: Deliver ${remaining} more`,
       score: this.scoreManager.score,
       totalPackages,
       delivered: `${this.scoreManager.delivered} / ${level.targetDeliveries}`,
-      remaining,
+      progressPercent,
       cargo:
         this.player.cargo.length === 0
           ? 'Empty'
           : this.player.cargo.map((c) => c.label).join(', '),
+      hazardText,
+      hazardClass,
       time: `${this.timerManager.getRemainingSeconds()}s`,
     });
   }

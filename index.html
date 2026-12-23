@@ -11,7 +11,10 @@
     <header class="hud-bar">
       <div class="hud-brand">
         <span class="brand-icon">📦</span>
-        <h1>Delivery Hub</h1>
+        <div>
+          <h1>Delivery Hub</h1>
+          <div id="hud-objective" class="hud-objective">Objective: Deliver 6 packages</div>
+        </div>
       </div>
       <div class="hud-stats">
         <div class="stat-pill">
@@ -26,17 +29,22 @@
           <span class="stat-label">Packages</span>
           <span id="hud-total-packages" class="stat-value">0</span>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">Sorted/Delivered</span>
-          <span id="hud-delivered" class="stat-value">0 / 6</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">Remaining</span>
-          <span id="hud-remaining" class="stat-value">6</span>
+        <div class="stat-pill progress-pill">
+          <div class="progress-header">
+            <span class="stat-label">Progress</span>
+            <span id="hud-delivered" class="stat-value">0 / 6</span>
+          </div>
+          <div class="progress-track">
+            <div id="hud-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
         </div>
         <div class="stat-pill">
           <span class="stat-label">Cargo</span>
           <span id="hud-cargo" class="stat-value">Empty</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Hazard</span>
+          <span id="hud-hazard" class="stat-value status-clear">Clear</span>
         </div>
         <div class="stat-pill">
           <span class="stat-label">Time</span>

@@ -24,11 +24,13 @@ const btnPause = document.getElementById('btn-pause');
 const btnMute = document.getElementById('btn-mute');
 
 const hudLevel = document.getElementById('hud-level');
+const hudObjective = document.getElementById('hud-objective');
 const hudScore = document.getElementById('hud-score');
 const hudTotalPackages = document.getElementById('hud-total-packages');
 const hudDelivered = document.getElementById('hud-delivered');
-const hudRemaining = document.getElementById('hud-remaining');
+const hudProgressFill = document.getElementById('hud-progress-fill');
 const hudCargo = document.getElementById('hud-cargo');
+const hudHazard = document.getElementById('hud-hazard');
 const hudTime = document.getElementById('hud-time');
 
 function showPanel(panel) {
@@ -39,13 +41,16 @@ function showPanel(panel) {
 }
 
 const ui = {
-  updateHud({ level, score, totalPackages, delivered, remaining, cargo, time }) {
+  updateHud({ level, objective, score, totalPackages, delivered, progressPercent, cargo, hazardText, hazardClass, time }) {
     hudLevel.textContent = level;
+    hudObjective.textContent = objective;
     hudScore.textContent = score;
     hudTotalPackages.textContent = totalPackages;
     hudDelivered.textContent = delivered;
-    hudRemaining.textContent = remaining;
+    hudProgressFill.style.width = `${progressPercent}%`;
     hudCargo.textContent = cargo;
+    hudHazard.textContent = hazardText;
+    hudHazard.className = `stat-value ${hazardClass}`;
     hudTime.textContent = time;
   },
   showOverlay(title, subtitle, primaryLabel, isRestart) {
