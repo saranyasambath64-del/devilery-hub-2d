@@ -14,8 +14,8 @@ export class Renderer {
     ctx.clearRect(0, 0, this.width, this.height);
 
     this._drawWarehouseFloor(ctx);
-    this._drawTruckParkingAreas(ctx);
-    this._drawHubAndConveyor(ctx, state.hub, time);
+    this._drawTruckParkingAreas(ctx, state.levelId || 1);
+    this._drawHubAndConveyor(ctx, state.hub, state.belts, time);
     this._drawDeliveryStations(ctx, state.zones);
     this._drawObstacles(ctx, state.obstacles);
     this._drawPackages(ctx, state.packages, state.selectedPackageId);
@@ -74,13 +74,20 @@ export class Renderer {
     ctx.setLineDash([]);
   }
 
-  _drawTruckParkingAreas(ctx) {
+  _drawTruckParkingAreas(ctx, levelId = 1) {
     const bays = [
       { x: 26, y: 24, w: 96, h: 48, label: 'TRUCK N', color: '#22c55e' },
       { x: this.width - 122, y: 24, w: 96, h: 48, label: 'TRUCK E', color: '#f59e0b' },
       { x: 26, y: this.height - 72, w: 96, h: 48, label: 'TRUCK S', color: '#ec4899' },
       { x: this.width - 122, y: this.height - 72, w: 96, h: 48, label: 'TRUCK W', color: '#a855f7' },
     ];
+
+    if (levelId >= 2) {
+      bays.push(
+        { x: 560, y: 24, w: 96, h: 48, label: 'TRUCK NE', color: '#06b6d4' },
+        { x: 300, y: this.height - 72, w: 96, h: 48, label: 'TRUCK SW', color: '#84cc16' }
+      );
+    }
 
     for (const bay of bays) {
       ctx.save();
@@ -105,7 +112,7 @@ export class Renderer {
     }
   }
 
-  _drawHubAndConveyor(ctx, hub, time) {
+  _drawHubAndConveyor(ctx, hub, belts, time) {
     ctx.save();
     // Sorting Hub pad
     ctx.fillStyle = 'rgba(14, 165, 233, 0.14)';
@@ -116,8 +123,14 @@ export class Renderer {
     ctx.fill();
     ctx.stroke();
 
-    // Conveyor belt sprite inside Hub
-    Sprites.drawConveyorBelt(ctx, hub.x + 10, hub.y + hub.height / 2 - 11, hub.width - 20, 22, time);
+    // Conveyor belt sprites inside Hub
+    if (belts && belts.length > 0) {
+      for (const belt of belts) {
+        Sprites.drawConveyorBelt(ctx, belt.x, belt.y, belt.width, belt.height, time);
+      }
+    } else {
+      Sprites.drawConveyorBelt(ctx, hub.x + 10, hub.y + hub.height / 2 - 11, hub.width - 20, 22, time);
+    }
 
     // Sorting machines flanking the conveyor
     Sprites.drawSortingMachine(ctx, hub.x + 22, hub.y + hub.height - 16, time);

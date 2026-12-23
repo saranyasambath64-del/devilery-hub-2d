@@ -19,6 +19,8 @@ export const ZONE_TYPES = [
   { id: 'east', name: 'East', color: '#f59e0b', label: 'E' },
   { id: 'south', name: 'South', color: '#ec4899', label: 'S' },
   { id: 'west', name: 'West', color: '#a855f7', label: 'W' },
+  { id: 'northeast', name: 'Northeast', color: '#06b6d4', label: 'NE' },
+  { id: 'southwest', name: 'Southwest', color: '#84cc16', label: 'SW' },
 ];
 
 export const PLAYER_CONFIG = {

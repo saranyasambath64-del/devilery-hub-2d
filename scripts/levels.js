@@ -41,6 +41,8 @@ export const LEVELS = [
       { ...ZONE_TYPES[1], x: 840, y: 250, width: 86, height: 100 },
       { ...ZONE_TYPES[2], x: 430, y: 514, width: 100, height: 60 },
       { ...ZONE_TYPES[3], x: 34, y: 250, width: 86, height: 100 },
+      { ...ZONE_TYPES[4], x: 710, y: 26, width: 105, height: 56 },
+      { ...ZONE_TYPES[5], x: 145, y: 518, width: 105, height: 56 },
     ],
     obstacles: [
       { x: 190, y: 105, width: 120, height: 60 },

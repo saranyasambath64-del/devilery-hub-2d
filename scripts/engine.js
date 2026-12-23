@@ -70,7 +70,7 @@ export class GameEngine {
     this.scoreManager.resetLevel();
     this.timerManager.reset(level.duration);
     this.packageManager.reset(0.6);
-    this.conveyorSystem.reset(level.hub);
+    this.conveyorSystem.reset(level.hub, level.id);
     this.routeManager.setZones(this.zones);
     this.player.reset(level.playerStart.x, level.playerStart.y);
     this.tutorialManager.reset(index);
@@ -313,6 +313,8 @@ export class GameEngine {
   _getRenderState() {
     return {
       hub: this.levelManager.getCurrentLevel().hub,
+      levelId: this.levelManager.getCurrentLevel().id,
+      belts: this.conveyorSystem.belts,
       zones: this.zones,
       obstacles: this.obstacles,
       packages: this.packageManager.packages,

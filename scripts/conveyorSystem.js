@@ -4,20 +4,46 @@ export class ConveyorSystem {
     this.minSpacing = 28;
   }
 
-  reset(hub) {
-    // Define conveyor belt lane inside the central Sorting Hub with a stopping zone at the right end
-    this.belts = [
-      {
-        x: hub.x + 10,
-        y: hub.y + hub.height / 2 - 11,
-        width: hub.width - 20,
-        height: 22,
-        speed: 32,
-        dirX: 1,
-        dirY: 0,
-        stopX: hub.x + hub.width - 24,
-      },
-    ];
+  reset(hub, levelId = 1) {
+    if (levelId >= 2) {
+      // Level 2: Dual parallel conveyor lanes (top -> right, bottom -> left)
+      this.belts = [
+        {
+          x: hub.x + 10,
+          y: hub.y + 26,
+          width: hub.width - 20,
+          height: 20,
+          speed: 36,
+          dirX: 1,
+          dirY: 0,
+          stopX: hub.x + hub.width - 24,
+        },
+        {
+          x: hub.x + 10,
+          y: hub.y + hub.height - 42,
+          width: hub.width - 20,
+          height: 20,
+          speed: 36,
+          dirX: -1,
+          dirY: 0,
+          stopX: hub.x + 24,
+        },
+      ];
+    } else {
+      // Level 1: Single central conveyor lane
+      this.belts = [
+        {
+          x: hub.x + 10,
+          y: hub.y + hub.height / 2 - 11,
+          width: hub.width - 20,
+          height: 22,
+          speed: 32,
+          dirX: 1,
+          dirY: 0,
+          stopX: hub.x + hub.width - 24,
+        },
+      ];
+    }
   }
 
   update(dt, packages, hub) {
@@ -41,14 +67,19 @@ export class ConveyorSystem {
         pkg.y += (centerY - pkg.y) * Math.min(1, dt * 6);
 
         // Determine maximum allowed X (stopping zone or package ahead)
-        let maxAllowedX = belt.stopX;
+        let targetX = belt.stopX;
         if (i > 0) {
           const ahead = onBeltPackages[i - 1];
-          maxAllowedX = Math.min(maxAllowedX, ahead.x - this.minSpacing);
+          targetX =
+            belt.dirX > 0
+              ? Math.min(targetX, ahead.x - this.minSpacing)
+              : Math.max(targetX, ahead.x + this.minSpacing);
         }
 
-        if (pkg.x < maxAllowedX) {
-          pkg.x = Math.min(maxAllowedX, pkg.x + belt.dirX * belt.speed * dt);
+        if (belt.dirX > 0 && pkg.x < targetX) {
+          pkg.x = Math.min(targetX, pkg.x + belt.speed * dt);
+        } else if (belt.dirX < 0 && pkg.x > targetX) {
+          pkg.x = Math.max(targetX, pkg.x - belt.speed * dt);
         }
 
         // Keep within hub bounds
