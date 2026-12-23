@@ -27,6 +27,9 @@ export class Renderer {
     if (state.confirmation) {
       this._drawConfirmation(ctx, state.confirmation);
     }
+    if (state.tutorialBanner) {
+      this._drawTutorialBanner(ctx, state.tutorialBanner);
+    }
   }
 
   _drawWarehouseFloor(ctx) {
@@ -205,6 +208,33 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(confirmation.text, this.width / 2, 30);
+    ctx.restore();
+  }
+
+  _drawTutorialBanner(ctx, banner) {
+    ctx.save();
+    const w = 540;
+    const h = 34;
+    const x = this.width / 2 - w / 2;
+    const y = this.height - 46;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(banner.progress, x + 14, y + h / 2);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText(banner.text, x + 90, y + h / 2);
     ctx.restore();
   }
 

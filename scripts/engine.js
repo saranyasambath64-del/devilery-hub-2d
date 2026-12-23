@@ -10,6 +10,7 @@ import { CollisionSystem } from './collisionSystem.js';
 import { ScoreManager } from './scoreManager.js';
 import { TimerManager } from './timerManager.js';
 import { LevelManager } from './levelManager.js';
+import { TutorialManager } from './tutorialManager.js';
 
 export class GameEngine {
   constructor(canvas, ui) {
@@ -26,6 +27,7 @@ export class GameEngine {
     this.scoreManager = new ScoreManager();
     this.timerManager = new TimerManager();
     this.levelManager = new LevelManager();
+    this.tutorialManager = new TutorialManager();
 
     this.isRunning = false;
     this.isPaused = false;
@@ -70,6 +72,7 @@ export class GameEngine {
     this.conveyorSystem.reset(level.hub);
     this.routeManager.setZones(this.zones);
     this.player.reset(level.playerStart.x, level.playerStart.y);
+    this.tutorialManager.reset(index);
 
     this._updateHud();
   }
@@ -156,12 +159,14 @@ export class GameEngine {
     // Pickups & Dropoffs
     this.packageManager.handlePickups(this.player, (pkg) => {
       this._spawnParticles(pkg.x, pkg.y, pkg.color, 6);
+      this.tutorialManager.onPackageSelectedOrPickedUp();
     });
 
     this.routeManager.handleDropoffs(this.player, (zone) => {
       this.scoreManager.recordDelivery(100);
       this.audio.playDropoff();
       this._spawnParticles(this.player.x, this.player.y, zone.color, 12);
+      this.tutorialManager.onPackageDelivered(this.scoreManager.delivered);
 
       if (this.scoreManager.delivered >= level.targetDeliveries) {
         this._onLevelComplete();
@@ -246,6 +251,7 @@ export class GameEngine {
         this.selectedPackageId = pkg.id;
         this.controls.mouseTarget = null;
         this.audio.playPickup();
+        this.tutorialManager.onPackageSelectedOrPickedUp();
         return;
       }
     }
@@ -270,6 +276,7 @@ export class GameEngine {
             this.scoreManager.recordDelivery(100);
             this.audio.playDropoff();
             this._spawnParticles(zone.x + zone.width / 2, zone.y + zone.height / 2, zone.color, 14);
+            this.tutorialManager.onPackageDelivered(this.scoreManager.delivered);
             this._updateHud();
 
             const level = this.levelManager.getCurrentLevel();
@@ -302,6 +309,7 @@ export class GameEngine {
       mouseTarget: this.controls.mouseTarget,
       selectedPackageId: this.selectedPackageId,
       confirmation: this.routeManager.confirmation,
+      tutorialBanner: this.isRunning ? this.tutorialManager.getBanner() : null,
     };
   }
 
