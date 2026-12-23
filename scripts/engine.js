@@ -36,10 +36,13 @@ export class GameEngine {
     this.zones = [];
     this.obstacles = [];
     this.particles = [];
+    this.selectedPackageId = null;
 
     this.controls.onPause(() => {
       if (this.isRunning) this.togglePause();
     });
+
+    this.canvas.addEventListener('click', (e) => this._handleCanvasClick(e));
 
     this.loadLevel(0);
     this._startIdleLoop();
@@ -226,6 +229,68 @@ export class GameEngine {
     }
   }
 
+  _handleCanvasClick(e) {
+    if (!this.isRunning || this.isPaused) return;
+
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+    const clickX = (e.clientX - rect.left) * scaleX;
+    const clickY = (e.clientY - rect.top) * scaleY;
+
+    // 1. Check if clicking a package to select it
+    for (const pkg of this.packageManager.packages) {
+      if (Math.hypot(clickX - pkg.x, clickY - pkg.y) <= pkg.radius + 8) {
+        this.selectedPackageId = pkg.id;
+        this.controls.mouseTarget = null;
+        this.audio.playPickup();
+        return;
+      }
+    }
+
+    // 2. If a package is selected, check if clicking a sorting/delivery station
+    if (this.selectedPackageId) {
+      const selectedPkg = this.packageManager.packages.find(
+        (p) => p.id === this.selectedPackageId
+      );
+
+      for (const zone of this.zones) {
+        const insideZone =
+          clickX >= zone.x &&
+          clickX <= zone.x + zone.width &&
+          clickY >= zone.y &&
+          clickY <= zone.y + zone.height;
+
+        if (insideZone && selectedPkg) {
+          this.controls.mouseTarget = null;
+          if (selectedPkg.zoneId === zone.id) {
+            // Valid assignment
+            const idx = this.packageManager.packages.indexOf(selectedPkg);
+            if (idx !== -1) this.packageManager.packages.splice(idx, 1);
+            this.selectedPackageId = null;
+            this.scoreManager.recordDelivery(100);
+            this.audio.playDropoff();
+            this._spawnParticles(zone.x + zone.width / 2, zone.y + zone.height / 2, zone.color, 14);
+            this._updateHud();
+
+            const level = this.levelManager.getCurrentLevel();
+            if (this.scoreManager.delivered >= level.targetDeliveries) {
+              this._onLevelComplete();
+            }
+          } else {
+            // Invalid assignment: prevent and show red feedback
+            this.audio.playExpired();
+            this._spawnParticles(clickX, clickY, '#ef4444', 10);
+          }
+          return;
+        }
+      }
+
+      // Clicked elsewhere: deselect package
+      this.selectedPackageId = null;
+    }
+  }
+
   _getRenderState() {
     return {
       hub: this.levelManager.getCurrentLevel().hub,
@@ -236,6 +301,7 @@ export class GameEngine {
       particles: this.particles,
       time: this.elapsedTime,
       mouseTarget: this.controls.mouseTarget,
+      selectedPackageId: this.selectedPackageId,
     };
   }
 

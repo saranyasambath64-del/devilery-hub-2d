@@ -37,6 +37,14 @@ export const Sprites = {
     ctx.arc(x + 6, y + height / 2, 3, 0, Math.PI * 2);
     ctx.arc(x + width - 6, y + height / 2, 3, 0, Math.PI * 2);
     ctx.fill();
+    // Selection highlight ring
+    if (isSelected) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pkg.x, pkg.y, pkg.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   },
 
@@ -65,6 +73,14 @@ export const Sprites = {
     ctx.arc(7, -5, 2.5, 0, Math.PI * 2);
     ctx.fill();
 
+    // Selection highlight ring
+    if (isSelected) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pkg.x, pkg.y, pkg.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   },
 
@@ -101,6 +117,14 @@ export const Sprites = {
     ctx.arc(3, 0, 4, -Math.PI / 2, Math.PI / 2);
     ctx.fill();
 
+    // Selection highlight ring
+    if (isSelected) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pkg.x, pkg.y, pkg.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   },
 
@@ -136,6 +160,14 @@ export const Sprites = {
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(x + 77, y + 13, 2, 4);
     ctx.fillRect(x + 77, y + h - 17, 2, 4);
+    // Selection highlight ring
+    if (isSelected) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pkg.x, pkg.y, pkg.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   },
 
@@ -181,10 +213,18 @@ export const Sprites = {
       ctx.stroke();
     });
 
+    // Selection highlight ring
+    if (isSelected) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pkg.x, pkg.y, pkg.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   },
 
-  drawPackage(ctx, pkg) {
+  drawPackage(ctx, pkg, isSelected = false) {
     ctx.save();
     const size = pkg.radius * 1.75;
     const half = size / 2;
@@ -224,6 +264,14 @@ export const Sprites = {
     ctx.beginPath();
     ctx.arc(pkg.x, pkg.y, pkg.radius + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
     ctx.stroke();
+    // Selection highlight ring
+    if (isSelected) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pkg.x, pkg.y, pkg.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   },
 
@@ -246,6 +294,14 @@ export const Sprites = {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${zone.name.toUpperCase()} (${zone.label})`, cx, cy + 0.5);
+    // Selection highlight ring
+    if (isSelected) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pkg.x, pkg.y, pkg.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   },
 };

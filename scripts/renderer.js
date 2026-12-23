@@ -18,7 +18,7 @@ export class Renderer {
     this._drawHubAndConveyor(ctx, state.hub, time);
     this._drawDeliveryStations(ctx, state.zones);
     this._drawObstacles(ctx, state.obstacles);
-    this._drawPackages(ctx, state.packages);
+    this._drawPackages(ctx, state.packages, state.selectedPackageId);
     if (state.mouseTarget) {
       this._drawMouseTarget(ctx, state.mouseTarget, time);
     }
@@ -164,9 +164,9 @@ export class Renderer {
     }
   }
 
-  _drawPackages(ctx, packages) {
+  _drawPackages(ctx, packages, selectedPackageId) {
     for (const pkg of packages) {
-      Sprites.drawPackage(ctx, pkg);
+      Sprites.drawPackage(ctx, pkg, pkg.id === selectedPackageId);
     }
   }
 
